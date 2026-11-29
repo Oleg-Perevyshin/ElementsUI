@@ -142,8 +142,8 @@
         ? reportedMode === 0
           ? "volt"
           : "amp"
-        : f.key === "V_Ramp" && torqueMode !== undefined
-          ? torqueMode === 0
+        : f.key === "V_Ramp" && reportedMode !== undefined
+          ? reportedMode === 0
             ? "vps"
             : "aps"
           : f.unit
