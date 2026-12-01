@@ -4,7 +4,9 @@ Version 1.0.0
 © 2025 Oleg Perevyshin - All Rights Reserved  
 © 2025 Олег Перевышин - Все права защищены
 
-Создатель и владелец проекта - Олег Перевышин. Контакты - oleg.perevyshin@gmail.com, +375 (29) 352-18-40.
+Автор и правообладатель - Олег Перевышин. Контакты - oleg.perevyshin@gmail.com, +375 (29) 352-18-40.
+
+Author and copyright holder - Oleg Perevyshin. Contacts - oleg.perevyshin@gmail.com, +375 (29) 352-18-40.
 
 ---
 
