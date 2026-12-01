@@ -31,7 +31,8 @@
       "msn-zones-line": { "line-color": byKind },
       "msn-path-transit": { "line-color": c.line },
       "msn-path-turn": { "line-color": c.orange },
-      "msn-path-spray": { "line-color": c.green },
+      /* Проходы - мастер-цвет: контур поля остаётся зелёным, траектория читается отдельно */
+      "msn-path-spray": { "line-color": c.accent },
       "msn-path-route": { "line-color": c.line },
       "msn-draft-line": { "line-color": byKind },
       "msn-highlight-fill": { "fill-color": byKind },

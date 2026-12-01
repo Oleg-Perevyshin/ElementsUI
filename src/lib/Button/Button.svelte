@@ -35,6 +35,25 @@
     onClick?.()
   }
 
+  /* Текст подтверждения: строки-пункты («- » или «• ») и **жирный**; всё экранируется до подстановки */
+  const confirmLines = $derived(
+    (confirm ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const bullet = /^[-•]\s+/.test(line)
+        const warning = /^!\s*/.test(line)
+        const text = line.replace(/^[-•!]\s*/, "")
+        const html = text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        return { bullet, warning, html }
+      }),
+  )
+
   let showInfo = $state(false)
   const isIconOnly = $derived(!!content?.icon && !content.name?.trim())
   /* Ширина в wrapperClass (w-8, size-10...) - кнопка-значок заполняет обёртку кругом, иначе она размером с поле (32px); w-auto/w-fit/w-max/w-min/w-full ширины не задают */
@@ -129,7 +148,20 @@
 {#if confirm?.trim()}
   <Modal title={content.name || content.info?.text || $T("widget.common.confirm")} bind:isOpen={asking} wrapperClass="w-md max-w-[95vw]">
     {#snippet main()}
-      <p class="text-left whitespace-pre-line">{confirm}</p>
+      <div class="flex flex-col gap-2 text-left text-[14px]">
+        {#each confirmLines as line, i (i)}
+          {#if line.warning}
+            <p class="font-semibold text-(--orange-text)">{@html line.html}</p>
+          {:else if line.bullet}
+            <div class="flex gap-2">
+              <span class="shrink-0 text-(--muted-color)">•</span>
+              <span class="min-w-0">{@html line.html}</span>
+            </div>
+          {:else}
+            <p>{@html line.html}</p>
+          {/if}
+        {/each}
+      </div>
     {/snippet}
     {#snippet footer()}
       <Self variant="primary" {accent} content={{ name: $T("widget.common.confirm") }} onClick={accept} />

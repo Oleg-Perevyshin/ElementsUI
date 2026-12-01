@@ -16,7 +16,7 @@
       {title}
     </span>
     {#if summary}
-      <span class="text-[12px] text-(--muted-color) tabular-nums {open ? '' : 'line-clamp-2'}">{summary}</span>
+      <span class="text-[12px] text-(--muted-color) tabular-nums">{summary}</span>
     {/if}
   </span>
   <ExpandIcon

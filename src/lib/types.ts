@@ -1083,10 +1083,8 @@ export interface IWidgetHomingProps {
   searchMs?: number
   collapsed?: boolean
   persistKey?: string
-  /* Найти базу: MotionHome {Search: 1}; без колбэка кнопки нет */
+  /* Домой: MotionHome {Search: 1} - поиск базы выбранным способом и выход домой; без колбэка кнопки нет */
   onSearch?: () => void
-  /* Домой: MotionHome {}; без колбэка кнопки нет */
-  onHome?: () => void
   /* Сохранить настройки (Off, Speed, Marg и ключи способа); без колбэка только просмотр */
   onSave?: (values: Partial<Record<keyof IWidgetHomingData, number>>) => void
   /* Перечитать настройки устройства: во время поиска */

@@ -1,7 +1,7 @@
 /* tests/coverage.test.mjs - расчёт облёта поля WidgetMap (агро): площадь и число проходов на прямоугольном поле */
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fieldArea, planCoverage } from "../dist/WidgetMap/mission/coverage.js"
+import { fieldArea, planCoverage, toMission } from "../dist/WidgetMap/mission/coverage.js"
 
 const LAT = 55
 const LON = 37
@@ -39,4 +39,30 @@ test("зона внутри поля делит его на ячейки и об
   assert.equal(res.unreachable, 0)
   assert.ok(res.cells > 1)
   assert.ok(res.waypoints.length > 0)
+})
+
+test("первый проход вдоль линии поля со стороны взлёта", () => {
+  const field = rect(100, 50)
+  const firstY = (res) => {
+    const seg = res.segments.find((s) => s.kind === "spray")
+    return (seg.points[0][1] - LAT) / M_LAT
+  }
+  const fromBottom = planCoverage({ field, holes: [], angle: 0, spacing: 10, margin: 0, start: [LON + 50 * M_LON, LAT - 20 * M_LAT] })
+  near(firstY(fromBottom), 0, 0.01, "взлёт снизу - первый проход у нижней кромки")
+  const fromTop = planCoverage({ field, holes: [], angle: 0, spacing: 10, margin: 0, start: [LON + 50 * M_LON, LAT + 70 * M_LAT] })
+  near(firstY(fromTop), 50, 0.01, "взлёт сверху - первый проход у верхней кромки")
+})
+
+test("миссия меняет скорость на переходах без распыления", () => {
+  const field = rect(100, 50)
+  const start = [LON + 50 * M_LON, LAT - 20 * M_LAT]
+  const res = planCoverage({ field, holes: [], angle: 0, spacing: 10, margin: 0, start })
+  const mission = toMission(res, start, { alt: 4, speed: 6, transitSpeed: 10, spray: "none" })
+  const speeds = mission.text
+    .split("\n")
+    .map((l) => l.split("\t"))
+    .filter((f) => f[3] === "178")
+    .map((f) => Number(f[5]))
+  assert.ok(speeds.includes(10), "есть скорость переходов 10")
+  assert.ok(speeds.includes(6), "есть скорость распыления 6")
 })

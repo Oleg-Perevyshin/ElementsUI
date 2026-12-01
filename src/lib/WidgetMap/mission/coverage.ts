@@ -465,9 +465,10 @@ const exitOf = (cell: Cell, v: Variant): P => {
 }
 
 /* Порядок ячеек: точный перебор (Хелд-Карп) до 10 ячеек, иначе жадный выбор с улучшением 2-opt */
-const orderCells = (cells: Cell[], cost: (a: P, b: P) => number, start: P | null): Variant[] => {
+const orderCells = (cells: Cell[], cost: (a: P, b: P) => number, start: P | null, forceFirst?: Variant[]): Variant[] => {
   const n = cells.length
   if (!n) return []
+  const vIdx = (v: Variant) => (v.fromTop ? 2 : 0) + (v.fromRight ? 1 : 0)
   const variants: Variant[][] = cells.map((_, i) => [false, true].flatMap((fromTop) => [false, true].map((fromRight) => ({ cell: i, fromTop, fromRight }))))
   const entries = variants.map((vs) => vs.map((v) => entryOf(cells[v.cell], v)))
   const exits = variants.map((vs) => vs.map((v) => exitOf(cells[v.cell], v)))
@@ -478,7 +479,9 @@ const orderCells = (cells: Cell[], cost: (a: P, b: P) => number, start: P | null
     const dp = new Float64Array(full * n * 4).fill(Infinity)
     const par = new Int32Array(full * n * 4).fill(-1)
     const at = (mask: number, i: number, k: number) => (mask * n + i) * 4 + k
-    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) dp[at(1 << i, i, k)] = startCost(i, k)
+    /* Первый проход закреплён за линией поля: перебор стартует только с разрешённых вариантов */
+    if (forceFirst?.length) for (const f of forceFirst) dp[at(1 << f.cell, f.cell, vIdx(f))] = startCost(f.cell, vIdx(f))
+    else for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) dp[at(1 << i, i, k)] = startCost(i, k)
     /* Стоимости всех переходов «выход варианта k ячейки i - вход варианта l ячейки j» заранее, числами: перебор обращается к ним сотни тысяч раз */
     const m = n * 4
     const trans = new Float64Array(m * m)
@@ -526,11 +529,19 @@ const orderCells = (cells: Cell[], cost: (a: P, b: P) => number, start: P | null
   let pos: P | null = start
   for (let step = 0; step < n; step++) {
     let best: { i: number; k: number; c: number } | null = null
-    for (let i = 0; i < n; i++) {
-      if (used[i]) continue
-      for (let k = 0; k < 4; k++) {
+    const cands = step === 0 && forceFirst?.length ? forceFirst.map((f) => ({ i: f.cell, k: vIdx(f) })) : null
+    if (cands) {
+      for (const { i, k } of cands) {
         const c = pos ? cost(pos, entries[i][k]) : 0
         if (!best || c < best.c) best = { i, k, c }
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        if (used[i]) continue
+        for (let k = 0; k < 4; k++) {
+          const c = pos ? cost(pos, entries[i][k]) : 0
+          if (!best || c < best.c) best = { i, k, c }
+        }
       }
     }
     used[best!.i] = true
@@ -553,7 +564,8 @@ const orderCells = (cells: Cell[], cost: (a: P, b: P) => number, start: P | null
   let bestCost = tourCost(order)
   for (let improved = true, guard = 0; improved && guard < 50; guard++) {
     improved = false
-    for (let i = 0; i < order.length - 1; i++) {
+    /* Первый проход закреплён за линией поля: 2-opt не трогает первую ячейку */
+    for (let i = forceFirst?.length ? 1 : 0; i < order.length - 1; i++) {
       for (let j = i + 1; j < order.length; j++) {
         const cand = [
           ...order.slice(0, i),
@@ -735,7 +747,40 @@ export const planCoverage = (input: ICoverageInput): ICoverageResult | null => {
     const r = router.route(a, b)
     return r.len === Infinity ? 1e9 + dist(a, b) : r.len
   }
-  const order = orderCells(cells, routeCost, startP)
+  /* Первый проход - вдоль линии поля: крайний ряд со стороны взлёта, без взлёта - со стороны длинной стороны */
+  let forceFirst: Variant[] | undefined
+  if (rows.length) {
+    const ys = field.map((p) => p[1])
+    const lo = Math.min(...ys)
+    const hi = Math.max(...ys)
+    let sideTop: boolean
+    if (startP) sideTop = startP[1] >= (lo + hi) / 2
+    else {
+      let bestLen = -1
+      let midY = (lo + hi) / 2
+      for (let i = 0; i < field.length; i++) {
+        const a = field[i]
+        const b = field[(i + 1) % field.length]
+        const l = dist(a, b)
+        if (l > bestLen) {
+          bestLen = l
+          midY = (a[1] + b[1]) / 2
+        }
+      }
+      sideTop = midY >= (lo + hi) / 2
+    }
+    const extremeY = sideTop ? rows[rows.length - 1].y : rows[0].y
+    const forced = cells.flatMap((c, i) =>
+      c.lines.some((l) => l.y === extremeY)
+        ? [
+            { cell: i, fromTop: sideTop, fromRight: false },
+            { cell: i, fromTop: sideTop, fromRight: true },
+          ]
+        : [],
+    )
+    if (forced.length) forceFirst = forced
+  }
+  const order = orderCells(cells, routeCost, startP, forceFirst)
 
   const segments: ICoverageSegment[] = []
   const toLL = (ps: P[]) => ps.map(proj.inv)
@@ -899,20 +944,33 @@ export const searchFieldAngle = async (
   spacing: number,
   margin: number,
   speed: number,
-  onProgress?: (fraction: number) => void,
+  opts?: { start?: LngLat; returnHome?: boolean; transitSpeed?: number; onProgress?: (fraction: number) => void },
 ) => {
   const own = holesOf(contour, holes)
   const area = fieldArea(contour, own)
   const norm = (a: number) => Math.round((((a % 180) + 180) % 180) * 10) / 10
   const cache = new Map<number, number>()
+  const vSpray = Math.max(0.1, speed)
+  const vTransit = Math.max(0.1, opts?.transitSpeed ?? speed)
+  /* Разворот тем дольше, чем шире захват: пролёт поперёк полосы плюс остановка и разворот на месте */
+  const turnTime = spacing / vSpray + 2
   const cost = (a: number) => {
     const key = norm(a)
     const hit = cache.get(key)
     if (hit !== undefined) return hit
-    const r = planCoverage({ field: contour, holes: own, angle: key, spacing, margin })
+    const r = planCoverage({
+      field: contour,
+      holes: own,
+      angle: key,
+      spacing,
+      margin,
+      start: opts?.start,
+      returnHome: opts?.returnHome,
+      home: opts?.start,
+    })
     /* Недопокрытая площадь штрафуется: недолитый метр прохода стоит как трёхкратный полёт по нему - за ним пришлось бы возвращаться */
     const missed = r ? Math.max(0, area / spacing - r.sprayLength) : 0
-    const c = r ? (r.sprayLength + r.turnLength + r.transitLength + missed * 3) / Math.max(0.1, speed) + r.turns * 4 + r.unreachable * 1e6 : Infinity
+    const c = r ? (r.sprayLength + r.turnLength + missed * 3) / vSpray + r.transitLength / vTransit + r.turns * turnTime + r.unreachable * 1e6 : Infinity
     cache.set(key, c)
     return c
   }
@@ -936,7 +994,7 @@ export const searchFieldAngle = async (
     for (const a of angles) {
       cost(a)
       done++
-      onProgress?.(Math.min(1, done / stages))
+      opts?.onProgress?.(Math.min(1, done / stages))
       await yieldUi()
     }
   }
@@ -952,7 +1010,7 @@ export const searchFieldAngle = async (
   let best = [...cache.entries()].reduce((m, e) => (e[1] < m[1] ? e : m))[0]
   await run(Array.from({ length: 11 }, (_, i) => norm(best - 0.5 + i * 0.1)))
   best = [...cache.entries()].reduce((m, e) => (e[1] < m[1] ? e : m))[0]
-  onProgress?.(1)
+  opts?.onProgress?.(1)
   return best
 }
 
@@ -964,7 +1022,8 @@ export type SprayControl = "none" | "sprayer" | "servo"
 
 export interface IMissionExport {
   alt: number /* Высота над точкой взлёта, м */
-  speed: number /* м/с */
+  speed: number /* м/с на проходах с распылением */
+  transitSpeed?: number /* м/с на переходах без распыления; по умолчанию как speed */
   spray: SprayControl
   servo?: { channel: number; on: number; off: number } /* Канал и ШИМ насоса для режима servo */
   returnHome?: boolean /* В конце вернуться и сесть в точке взлёта (RTL) */
@@ -989,9 +1048,17 @@ export const toMission = (res: ICoverageResult, home: LngLat, opt: IMissionExpor
   sprayRow(false)
   let spraying = false
   let sprayOnLeg = false
+  /* Переходы без распыления летятся своей скоростью: смена скорости перед точкой начала отрезка */
+  const vTransit = opt.transitSpeed ?? opt.speed
+  let legSpeed = opt.speed
   for (const wp of res.waypoints) {
     nav.push({ point: wp.point, seq, spray: sprayOnLeg })
     sprayOnLeg = wp.spray
+    const want = wp.spray ? opt.speed : vTransit
+    if (want !== legSpeed) {
+      legSpeed = want
+      row(0, 3, 178, [1, legSpeed, -1, 0], [0, 0], 0)
+    }
     row(0, 3, 16, [0, 0, 0, 0], wp.point, opt.alt)
     if (wp.spray !== spraying) {
       spraying = wp.spray

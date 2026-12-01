@@ -610,7 +610,6 @@
           value={fields(component, prefix, WIDGET_FIELDS.WidgetHoming) as never}
           persistKey={persist(component)}
           onSearch={locked ? undefined : () => send("SET", "MotionHome", { Search: 1 })}
-          onHome={locked ? undefined : () => send("SET", "MotionHome", {})}
           onSave={locked ? undefined : (values) => saveFields(prefix, Object.keys(values) as (keyof typeof values)[], values, props.keys)}
           onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: prefix })}
         />

@@ -210,7 +210,12 @@
     searching = 0
     try {
       for (const [k, contour] of contours.entries()) {
-        const angle = await searchFieldAngle(contour, plan.holes, plan.spacing, plan.margin, plan.speed, (f) => (searching = (k + f) / contours.length))
+        const angle = await searchFieldAngle(contour, plan.holes, plan.spacing, plan.margin, plan.speed, {
+          start: plan.start,
+          returnHome: plan.returnHome,
+          transitSpeed: plan.transitSpeed,
+          onProgress: (f) => (searching = (k + f) / contours.length),
+        })
         /* Контур могли изменить или удалить, пока шёл подбор - тогда угол не ставится */
         if (fieldList.some((f) => f.contour === contour)) update({ fields: fieldList.map((f) => (f.contour === contour ? { ...f, angle } : f)) })
       }
@@ -228,7 +233,15 @@
     )
     if (!result) return null
     const total = result.sprayLength + result.turnLength + result.transitLength
-    const timeMin = plan.speed > 0 ? (total / plan.speed + result.turns * 4) / 60 : 0
+    /* Время: проходы и развороты на скорости распыления, переходы - на своей; разворот ≈ захват/скорость + 2 с */
+    const vTransit = plan.transitSpeed ?? plan.speed
+    const timeMin =
+      plan.speed > 0
+        ? ((result.sprayLength + result.turnLength) / plan.speed +
+            result.transitLength / Math.max(0.1, vTransit) +
+            result.turns * (plan.spacing / plan.speed + 2)) /
+          60
+        : 0
     const liquid = (area / 10000) * plan.rate
     const coverage = area > 0 ? Math.min(100, ((result.sprayLength * plan.spacing) / area) * 100) : 0
     return {
@@ -254,12 +267,13 @@
   $effect(() => sim.setPath(simPath))
   let simPath = $derived.by(() => {
     if (!result?.waypoints.length) return []
-    const out = [{ point: result.waypoints[0].point, alt: plan.alt, speed: plan.speed, spray: false }]
+    const vTransit = plan.transitSpeed ?? plan.speed
+    const out = [{ point: result.waypoints[0].point, alt: plan.alt, speed: vTransit, spray: false }]
     for (const seg of result.segments)
       seg.points.forEach((pt, i) => {
         const prev = out[out.length - 1].point
         if (i === 0 && Math.abs(prev[0] - pt[0]) < 1e-9 && Math.abs(prev[1] - pt[1]) < 1e-9) return
-        out.push({ point: pt, alt: plan.alt, speed: plan.speed, spray: seg.kind === "spray" && i > 0 })
+        out.push({ point: pt, alt: plan.alt, speed: seg.kind === "spray" ? plan.speed : vTransit, spray: seg.kind === "spray" && i > 0 })
       })
     return out
   })
@@ -339,6 +353,7 @@
       ? toMission(result, plan.start ?? fields[0][0], {
           alt: plan.alt,
           speed: plan.speed,
+          transitSpeed: plan.transitSpeed,
           spray: plan.sprayControl,
           servo: { channel: plan.servoChannel, on: plan.servoOn, off: plan.servoOff },
           returnHome: plan.returnHome,
@@ -578,6 +593,12 @@
                   </div>
                   <Input type="number" label={{ name: $T("widget.mission.alt") }} {...numField("alt", 1, 200, 0.5)} />
                   <Input type="number" label={{ name: $T("widget.mission.speed") }} {...numField("speed", 0.5, 30, 0.5)} />
+                  <Input
+                    type="number"
+                    label={{ name: $T("widget.mission.transitSpeed") }}
+                    {...numField("transitSpeed", 0.5, 30, 0.5)}
+                    value={plan.transitSpeed ?? plan.speed}
+                  />
                 </div>
                 <label class="flex items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={plan.returnHome} onchange={(e) => update({ returnHome: e.currentTarget.checked })} />
@@ -750,7 +771,7 @@
                     <span class="text-(--muted-color)">{$T("widget.mission.waypoints")}</span><span class="text-right font-semibold">{stats.waypoints}</span>
                   </div>
                   <div class="flex flex-wrap gap-3 text-[11px] text-(--muted-color)">
-                    <span class="flex items-center gap-1"><span class="h-0.5 w-4 bg-(--green-mark)"></span>{$T("widget.mission.legendSpray")}</span>
+                    <span class="flex items-center gap-1"><span class="h-0.5 w-4 bg-(--accent-color)"></span>{$T("widget.mission.legendSpray")}</span>
                     <span class="flex items-center gap-1"><span class="h-0.5 w-4 bg-(--orange-mark)"></span>{$T("widget.mission.legendTurn")}</span>
                     <span class="flex items-center gap-1">
                       <span class="h-0.5 w-4 border-t-2 border-dashed border-(--accent-text)"></span>{$T("widget.mission.legendTransit")}

@@ -52,11 +52,12 @@
   const flag = (bit: number) => flags !== undefined && (flags & bit) !== 0
   const enabled = $derived(flag(0x01))
   const busy = $derived(flag(0x04) || flag(0x20))
+  /* Чип нуля живёт в разделе «Мотор» рядом с поиском нуля, остальные - в шапке */
+  const zeroChip = $derived(flags === undefined ? null : flag(0x10) ? { key: "zero", color: "var(--green-text)" } : { key: "noZero", color: "var(--red-text)" })
   const chips = $derived(
     flags === undefined
       ? []
       : [
-          flag(0x10) ? { key: "zero", color: "var(--green-text)" } : { key: "noZero", color: "var(--red-text)" },
           ...(flag(0x02) ? [{ key: "moving", color: "var(--blue-text)" }] : []),
           ...(flag(0x04) ? [{ key: "calibrating", color: "var(--purple-text)" }] : []),
           ...(flag(0x20) ? [{ key: "busy", color: "var(--purple-text)" }] : []),
@@ -154,7 +155,6 @@
   const summaryOf = (fields: Field[]) =>
     fields
       .filter(available)
-      .slice(0, 4)
       .map((f) => `${f.key} ${optionText(f, shown(f))}`)
       .join(" · ")
 
@@ -211,7 +211,8 @@
 </script>
 
 {#snippet fieldCell(title: string, samples: string[], inset: string, content: Snippet)}
-  <div class="max-w-full min-w-0 flex-[1_1_max-content]">
+  <!-- Колонка занимает всю ячейку сетки: все поля виджета одной ширины -->
+  <div class="w-full min-w-0">
     <!-- Ширина строки зависит от подписи и текста поля, без стандартной ширины input браузера -->
     <div class="pointer-events-none invisible h-0 overflow-hidden whitespace-nowrap" aria-hidden="true">
       <div class="text-[12px] font-semibold">{title}</div>
@@ -226,7 +227,8 @@
 {/snippet}
 
 {#snippet numberField(f: Field)}
-  {@render fieldCell(fieldName(f), [String(shown(f) ?? "0")], "1.5rem", input)}
+  <!-- Запас по ширине под знак, дроби и стрелки: содержимое не упирается в край поля -->
+  {@render fieldCell(fieldName(f), [String(shown(f) ?? "0"), "-0000.00"], "1.5rem", input)}
   {#snippet input()}
     <UI.Input
       type="number"
@@ -281,7 +283,8 @@
       />
     </div>
     {#if open[key]}
-      <div class="flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-(--hairline-color) p-3">
+      <!-- Равные колонки не уже 8rem: подписи и значения со стрелками помещаются, ряды выглядят ровно -->
+      <div class="grid items-end gap-x-3 gap-y-2 border-t border-(--hairline-color) p-3" style="grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr))">
         {#each fields as f (f.key)}
           {@render field(f)}
         {/each}
@@ -297,61 +300,63 @@
   class={twMerge("@container relative flex w-full flex-col gap-4 rounded-2xl border border-(--hairline-color) bg-(--container-color) p-4", wrapperClass)}
   style={rootStyle}
 >
-  <WidgetHeader icon={FOCIcon} label={label?.name || $T("widget.foc.title")} bind:collapsed {hints} />
-
-  {#if !collapsed}
-    <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
-      <div class="flex flex-wrap items-center justify-between gap-2">
+  <WidgetHeader icon={FOCIcon} label={label?.name || $T("widget.foc.title")} bind:collapsed {hints}>
+    {#snippet right(narrow)}
+      <!-- Свич состояния и чипы флагов живут в шапке: видны и в свёрнутом виджете; цвет свича - мастер-цвет компонента (пропс accent) -->
+      <div class="flex flex-wrap items-center justify-end gap-2">
         <div class="flex flex-wrap items-center gap-1.5 text-[12px]" use:hint={{ text: $T("widget.foc.hint.state"), enabled: $hints }}>
-          <span class="flex items-center gap-2 text-[13px]">
-            <span class="size-2 rounded-full {busy ? 'animate-pulse' : ''}" style="background: {enabled ? 'var(--green-text)' : 'var(--faint-color)'}"></span>
-            <span class="font-semibold">{flags === undefined ? "-" : $T(enabled ? "widget.foc.on" : "widget.foc.off")}</span>
-          </span>
+          {#if onEnable}
+            <!-- Одна подпись положения «Включить», а не заголовок: шапка остаётся низкой; клик по подписи тоже переключает -->
+            <UI.Switch
+              wrapperClass="w-fit shrink-0"
+              label={{ captionRight: $T("widget.foc.enable") }}
+              value={enabled ? 1 : 0}
+              disabled={flags === undefined || (busy && !enabled)}
+              onUpdate={(v) => onEnable(!!v)}
+            />
+          {:else}
+            <span class="flex items-center gap-2 text-[13px]">
+              <span class="size-2 rounded-full {busy ? 'animate-pulse' : ''}" style="background: {enabled ? 'var(--green-text)' : 'var(--faint-color)'}"></span>
+              {#if !narrow}
+                <span class="font-semibold">{flags === undefined ? "-" : $T(enabled ? "widget.foc.on" : "widget.foc.off")}</span>
+              {/if}
+            </span>
+          {/if}
           {#each chips as chip (chip.key)}
             <span class="rounded-full border border-(--hairline-color) px-2 py-0.5 whitespace-nowrap" style="color: {chip.color}">
               {$T(`widget.foc.flag.${chip.key}`)}
             </span>
           {/each}
         </div>
-        {#if onTune}
-          {@const tuneLabel = `${$T("widget.foc.field.TuneHz")}, ${$T("widget.foc.unit.hz")}`}
-          <div class="flex flex-wrap items-center gap-2" use:hint={{ text: $T("widget.foc.hint.tune"), enabled: $hints }}>
-            <div class="w-24 shrink-0">
-              {@render fieldCell(tuneLabel, [String(tuneShown)], "1.5rem", bandwidth)}
-            </div>
-            {#snippet bandwidth()}
-              <UI.Input
-                wrapperClass="w-24"
-                type="number"
-                label={{ name: tuneLabel }}
-                value={tuneShown}
-                number={{ minNum: 5, maxNum: 60, step: 1 }}
-                disabled={busy || tuneWait}
-                onUpdate={(v) => (tuneHz = Number(v))}
-              />
-            {/snippet}
-            <UI.Button
-              wrapperClass="w-40"
-              variant="primary"
-              content={{ name: $T("widget.foc.tune") }}
-              disabled={!enabled || busy || tuneWait}
-              confirm={$T("widget.foc.tune.confirm")}
-              onClick={tune}
-            />
-          </div>
-        {/if}
-        {#if onEnable}
-          <div use:hint={{ text: $T("widget.foc.hint.enable"), enabled: $hints }}>
-            <UI.Button
-              wrapperClass="w-32"
-              variant="primary"
-              content={{ name: $T(enabled ? "widget.foc.disable" : "widget.foc.enable") }}
-              disabled={flags === undefined || (busy && !enabled)}
-              onClick={() => onEnable(!enabled)}
-            />
-          </div>
-        {/if}
       </div>
+    {/snippet}
+  </WidgetHeader>
+
+  {#if !collapsed}
+    <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
+      {#if onTune}
+        {@const tuneLabel = `${$T("widget.foc.field.TuneHz")}, ${$T("widget.foc.unit.hz")}`}
+        <!-- Подпись полосы в строку с полем: вся строка одной высоты, центры совпадают -->
+        <div class="flex flex-wrap items-center gap-2" use:hint={{ text: $T("widget.foc.hint.tune"), enabled: $hints }}>
+          <span class="text-[12px] font-semibold whitespace-nowrap text-(--muted-color)">{tuneLabel}</span>
+          <UI.Input
+            wrapperClass="w-24"
+            type="number"
+            value={tuneShown}
+            number={{ minNum: 5, maxNum: 60, step: 1 }}
+            disabled={busy || tuneWait}
+            onUpdate={(v) => (tuneHz = Number(v))}
+          />
+          <UI.Button
+            wrapperClass="w-40"
+            variant="primary"
+            content={{ name: $T("widget.foc.tune") }}
+            disabled={!enabled || busy || tuneWait}
+            confirm={$T("widget.foc.tune.confirm")}
+            onClick={tune}
+          />
+        </div>
+      {/if}
 
       <div class="grid grid-cols-2 gap-1.5 @[340px]:grid-cols-4" use:hint={{ text: $T("widget.foc.hint.readout"), enabled: $hints }}>
         <SensorReadout label={$T("widget.foc.angle")} value={value.Ang} digits={1} unit="°" />
@@ -369,22 +374,29 @@
       {/if}
 
       {#snippet motorExtra()}
-        <div class="flex max-w-full min-w-0 flex-[0_1_max-content] flex-wrap items-end gap-x-3 gap-y-2">
-          {@render numberField({ key: "ZEA", unit: "edeg", readonly: true })}
-          {#if onZero}
-            <div use:hint={{ text: $T("widget.foc.hint.zero"), enabled: $hints }}>
-              <UI.Button
-                wrapperClass="w-auto"
-                componentClass="px-3 whitespace-nowrap"
-                variant="primary"
-                content={{ name: $T("widget.foc.zero") }}
-                disabled={!enabled || busy}
-                confirm={`${$T("widget.foc.zero.confirm")}\n\n${zeroTravel}`}
-                onClick={onZero}
-              />
-            </div>
-          {/if}
-        </div>
+        <!-- Ноль, поиск и чип - такие же ячейки сетки, как и остальные поля -->
+        {@render numberField({ key: "ZEA", unit: "edeg", readonly: true })}
+        {#if onZero}
+          <div use:hint={{ text: $T("widget.foc.hint.zero"), enabled: $hints }}>
+            <UI.Button
+              wrapperClass="w-full"
+              componentClass="px-3 whitespace-nowrap"
+              variant="primary"
+              content={{ name: $T("widget.foc.zero") }}
+              disabled={!enabled || busy}
+              confirm={`${$T("widget.foc.zero.confirm")}\n\n${zeroTravel}`}
+              onClick={onZero}
+            />
+          </div>
+        {/if}
+        {#if zeroChip}
+          <!-- Обёртка высотой с кнопку: чип нуля стоит на одной центральной линии с поиском нуля и полем -->
+          <span class="flex h-8 items-center">
+            <span class="rounded-full border border-(--hairline-color) px-2 py-0.5 text-[12px] whitespace-nowrap" style="color: {zeroChip.color}">
+              {$T(`widget.foc.flag.${zeroChip.key}`)}
+            </span>
+          </span>
+        {/if}
       {/snippet}
 
       {@render section("motor", motorFields, motorExtra)}

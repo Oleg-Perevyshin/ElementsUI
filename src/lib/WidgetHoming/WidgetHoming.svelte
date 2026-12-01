@@ -26,7 +26,6 @@
     collapsed = $bindable(false),
     persistKey,
     onSearch,
-    onHome,
     onSave,
     onRefresh,
   }: IWidgetHomingProps = $props()
@@ -186,7 +185,26 @@
   class={twMerge("@container relative flex w-full flex-col gap-4 rounded-2xl border border-(--hairline-color) bg-(--container-color) p-4", wrapperClass)}
   style={rootStyle}
 >
-  <WidgetHeader icon={HomingIcon} label={label?.name || $T("widget.home.title")} bind:collapsed {hints} />
+  <WidgetHeader icon={HomingIcon} label={label?.name || $T("widget.home.title")} bind:collapsed {hints}>
+    {#snippet right(narrow)}
+      <!-- Команда оси в главной шапке: видна и в свёрнутом виджете -->
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        {#if onSearch}
+          <!-- «Домой» всегда заново ищет базу выбранным способом и выводит ось домой с учётом смещения -->
+          <div use:hint={{ text: $T("widget.home.hint.search"), enabled: $hints }}>
+            <UI.Button
+              wrapperClass="w-40"
+              variant="primary"
+              content={{ name: $T("widget.home.goHome") }}
+              disabled={busy || !onSearch || (!singleSensor && !hasBase)}
+              confirm={$T(`widget.home.search.confirm.${mode}`, { 0: shown("Force") ?? 100 })}
+              onClick={search}
+            />
+          </div>
+        {/if}
+      </div>
+    {/snippet}
+  </WidgetHeader>
 
   {#if !collapsed}
     <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
@@ -205,10 +223,6 @@
           <SensorReadout label={$T("widget.home.sensorPos")} value={value.SensorPos} {unit} />
         </div>
         <span>{$T("widget.home.sensor")}: {value.Sensor === undefined ? "-" : $T(value.Sensor ? "widget.home.active" : "widget.home.free")}</span>
-        <div class="flex flex-wrap gap-2">
-          {#if onSearch}<UI.Button content={{ name: $T("widget.home.search") }} disabled={busy} onClick={search} />{/if}
-          {#if onHome}<UI.Button content={{ name: $T("widget.home.goHome") }} disabled={!found || busy} onClick={onHome} />{/if}
-        </div>
         {#if errText}<span class="text-(--red-text)">{errText}</span>{/if}
       {:else}
         <div class="flex flex-wrap items-center justify-between gap-2" use:hint={{ text: $T("widget.home.hint.state"), enabled: $hints }}>
@@ -234,25 +248,6 @@
                   : "-"}
             </span>
           </span>
-          <div class="flex flex-wrap gap-2">
-            {#if onHome}
-              <div use:hint={{ text: $T("widget.home.hint.home"), enabled: $hints }}>
-                <UI.Button wrapperClass="w-32" variant="secondary" content={{ name: $T("widget.home.goHome") }} disabled={busy} onClick={onHome} />
-              </div>
-            {/if}
-            {#if onSearch && hasBase}
-              <div use:hint={{ text: $T("widget.home.hint.search"), enabled: $hints }}>
-                <UI.Button
-                  wrapperClass="w-40"
-                  variant="primary"
-                  content={{ name: $T("widget.home.search") }}
-                  disabled={busy}
-                  confirm={$T(`widget.home.search.confirm.${!twoSensors && method?.key === "stall" ? "stall" : "other"}`)}
-                  onClick={search}
-                />
-              </div>
-            {/if}
-          </div>
         </div>
         {#if errText}
           <span class="text-[12px] text-(--red-text)">{errText}</span>

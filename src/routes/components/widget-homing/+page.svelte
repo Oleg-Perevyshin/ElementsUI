@@ -127,7 +127,6 @@
 ${formatObjectToString(homeComponent.properties as IWidgetHomingProps)}
 value={home}
 onSearch={() => send("SET", "MotionHome", { Search: 1 })}
-onHome={() => send("SET", "MotionHome", {})}
 onSave={(values) => send("SET", "ModuleConfig", values)}
 onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "HOME" })}
 />`)
@@ -180,10 +179,6 @@ onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "HOME" })}
             passes.push({ pos: center(), phase: 4 })
           } else target = [stops[0], stops[1], center()]
         }}
-        onHome={() => {
-          if (singleSensor) linearTarget = 0
-          else target = [home.Found ? center() : Number(home.Off) || 0]
-        }}
         onSave={(values) => {
           if (singleSensor)
             linearSettings = {
@@ -208,7 +203,7 @@ onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "HOME" })}
         label={{ name: "Отказ поиска (только просмотр)" }}
         value={{ Type: 1, St: 3, Err: 2070, Found: 1, Lo: 108.7, Hi: 219.6, Pos: 230.1, Off: 0, Speed: 20, Marg: 2, Force: 100, Lag: 1.5 }}
       />
-      <WidgetHoming label={{ name: "Базы нет" }} value={{ Type: 0, St: 0, Off: 90, Speed: 20, Marg: 2 }} onHome={() => {}} />
+      <WidgetHoming label={{ name: "Базы нет" }} value={{ Type: 0, St: 0, Off: 90, Speed: 20, Marg: 2 }} />
     </div>
   {/snippet}
 </ComponentExample>

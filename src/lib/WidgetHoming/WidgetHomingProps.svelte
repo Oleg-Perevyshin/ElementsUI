@@ -27,7 +27,7 @@
     <UI.Select
       type="buttons"
       label={{ name: $T("widget.home.mode") }}
-      options={(["rotary", "rotarySensor", "linear", "linearSensors"] as const).map((mode) => ({
+      options={(["rotarySensor", "rotary", "linear", "linearSensors"] as const).map((mode) => ({
         id: mode,
         value: mode,
         name: $T(`widget.home.mode.${mode}`),

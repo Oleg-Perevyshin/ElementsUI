@@ -14,7 +14,8 @@ export interface IMissionPlan {
   spacing: number /* Ширина захвата, м */
   margin: number /* Отступ от границ и зон, м */
   alt: number /* Высота полёта, м */
-  speed: number /* Скорость, м/с */
+  speed: number /* Скорость на проходах с распылением, м/с */
+  transitSpeed?: number /* Скорость переходов без распыления, м/с; по умолчанию как speed */
   returnHome: boolean
   rate: number /* Норма внесения, л/га */
   tank: number /* Объём бака, л */
@@ -152,6 +153,7 @@ export const DEFAULT_MISSION_PLAN: IMissionPlan = {
   margin: 2,
   alt: 4,
   speed: 6,
+  transitSpeed: 10,
   returnHome: true,
   rate: 10,
   tank: 50,
