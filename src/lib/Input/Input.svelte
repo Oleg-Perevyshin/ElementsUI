@@ -7,6 +7,7 @@
   import { accentStyle } from "../accent"
   import { copyText } from "../clipboard"
   import CopyIcon from "../libIcons/CopyIcon.svelte"
+  import CrossIcon from "../libIcons/CrossIcon.svelte"
   import CopiedChip from "../CopiedChip.svelte"
   import FieldLabel from "../FieldLabel.svelte"
 
@@ -27,6 +28,7 @@
     error = "",
     autofocus = false,
     fill = false,
+    clearable = false,
     ref = $bindable(null),
     onUpdate,
     onInput,
@@ -99,6 +101,15 @@
   )
   /* Кнопка-значок внутри поля: у глазика пароля фон при наведении не появляется, меняется только цвет значка */
   const iconButton = `flex size-7 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent text-(--faint-color) transition-colors duration-150 hover:text-(--font-color)`
+
+  /* Крестик очистки: только когда есть что очищать; у полей поиска справа внутри */
+  const showClear = $derived(clearable && !disabled && !readonly && type !== "password" && !isNumeric && String(value ?? "") !== "")
+  const clearField = () => {
+    value = ""
+    onInput?.("")
+    onUpdate?.("")
+    ref?.focus()
+  }
 </script>
 
 <!-- fill: подпись, поле и ошибка - колонка на всю высоту родителя, поле занимает всё, что осталось -->
@@ -117,7 +128,7 @@
         bind:value
         class={twMerge(
           fieldBase,
-          `${fill ? "min-h-0 flex-1 resize-none" : "h-full min-h-20 resize-y"} py-2 leading-[1.5] ${help.copyButton ? "pr-9" : ""}`,
+          `${fill ? "min-h-0 flex-1 resize-none" : "h-full min-h-20 resize-y"} py-2 leading-[1.5] ${help.copyButton && showClear ? "pr-18" : help.copyButton || showClear ? "pr-9" : ""}`,
           componentClass,
         )}
         {disabled}
@@ -134,7 +145,11 @@
         id={uid}
         bind:this={ref}
         bind:value
-        class={twMerge(fieldBase, `h-8 ${isNumeric || help.copyButton || type === "password" ? "pr-9" : ""}`, componentClass)}
+        class={twMerge(
+          fieldBase,
+          `h-8 ${help.copyButton && showClear ? "pr-18" : isNumeric || help.copyButton || type === "password" || showClear ? "pr-9" : ""}`,
+          componentClass,
+        )}
         type={type === "number" ? "number" : type === "password" && !showPassword ? "password" : "text"}
         {placeholder}
         {disabled}
@@ -173,10 +188,23 @@
       </button>
     {/if}
 
+    {#if showClear}
+      <button
+        type="button"
+        class="absolute {help.copyButton ? 'right-10' : 'right-1.5'} {type === 'text-area'
+          ? 'top-1.5'
+          : ''} {iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size-sm)"
+        onclick={clearField}
+        aria-label={$T("ui.clear_field")}
+      >
+        <CrossIcon />
+      </button>
+    {/if}
+
     {#if help.copyButton && type !== "password" && !disabled}
       <button
         type="button"
-        class="absolute {type == 'number' ? 'right-10' : 'right-1.5'} {type === 'text-area'
+        class="absolute {type == 'number' ? 'right-10' : showClear ? 'right-10' : 'right-1.5'} {type === 'text-area'
           ? 'top-1.5'
           : ''} {iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size)"
         onclick={async () => {

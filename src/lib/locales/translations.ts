@@ -909,7 +909,11 @@ const translations = {
     en: "**Angle** - shaft angle, 0-360°\n**Speed** - shaft speed, °/s\n**Iq** - torque current, A\n**Uq** - q-axis voltage, V\n**Update** - once a second while the widget is open",
     zh: "**角度** - 轴角度，0-360°\n**速度** - 轴速度，°/s\n**Iq** - 力矩电流，A\n**Uq** - q 轴电压，V\n**更新** - 组件展开时每秒一次",
   },
-  "widget.foc.hint.phaseCurrents": { ru: "Токи фаз, А. Плюс — ток в мотор.", en: "Phase currents, A. Positive — current into the motor.", zh: "相电流，A。正值为流入电机的电流。" },
+  "widget.foc.hint.phaseCurrents": {
+    ru: "Токи фаз, А. Плюс — ток в мотор.",
+    en: "Phase currents, A. Positive — current into the motor.",
+    zh: "相电流，A。正值为流入电机的电流。",
+  },
   "widget.foc.hint.zero": {
     ru: "**Поиск электрического нуля** совмещает ротор с полем, затем поворачивает поле на 90 эл. ° для определения направления датчика. После успеха сохраняет `ZEA` и `M_Dir`.\nПовторите поиск после замены мотора, энкодера или магнита. Ось должна свободно поворачиваться в обе стороны.",
     en: "**Electrical zero search** aligns the rotor with the electrical field, then rotates the field by 90 electrical degrees to determine sensor direction. On success it saves `ZEA` and `M_Dir`.\nRepeat after replacing the motor, encoder, or magnet. The axis needs free travel in both directions.",
@@ -1462,6 +1466,7 @@ const translations = {
   "ui.password.hide": { ru: "Скрыть пароль", en: "Hide password", zh: "隐藏密码" },
   "ui.password.show": { ru: "Показать пароль", en: "Show password", zh: "显示密码" },
   "ui.copy_text": { ru: "Копировать текст", en: "Copy text", zh: "复制文本" },
+  "ui.clear_field": { ru: "Очистить поле", en: "Clear field", zh: "清空字段" },
   "ui.increase": { ru: "Увеличить", en: "Increase", zh: "增加" },
   "ui.decrease": { ru: "Уменьшить", en: "Decrease", zh: "减少" },
   "ui.joystick.right": { ru: "Вправо", en: "Right", zh: "向右" },

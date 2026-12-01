@@ -373,6 +373,7 @@ export interface IInputProps {
   readonly?: boolean
   value?: string | number
   range?: { start: number; end: number }
+  clearable?: boolean
   maxlength?: number
   textareaRows?: number
   placeholder?: string
