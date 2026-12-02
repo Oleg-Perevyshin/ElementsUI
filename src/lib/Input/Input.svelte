@@ -10,6 +10,7 @@
   import CrossIcon from "../libIcons/CrossIcon.svelte"
   import CopiedChip from "../CopiedChip.svelte"
   import FieldLabel from "../FieldLabel.svelte"
+  import InfoHint from "../InfoHint.svelte"
 
   let {
     wrapperClass = "",
@@ -104,6 +105,12 @@
 
   /* Крестик очистки: только когда есть что очищать; у полей поиска справа внутри */
   const showClear = $derived(clearable && !disabled && !readonly && type !== "password" && !isNumeric && String(value ?? "") !== "")
+  /* Правый кластер значков внутри поля: подсказка, копирование, очистка, глазок; счётчик числа стоит отдельной колонкой */
+  const showCopy = $derived(help.copyButton && type !== "password" && !disabled)
+  const showEye = $derived(type === "password" && !disabled)
+  const showNum = $derived(isNumeric && !readonly && !disabled)
+  const trailingCount = $derived((help.info ? 1 : 0) + (showCopy ? 1 : 0) + (showClear ? 1 : 0) + (showEye ? 1 : 0))
+  const padRight = $derived(["", "pr-9", "pr-18", "pr-24", "pr-30"][Math.min(trailingCount + (showNum ? 1 : 0), 4)])
   const clearField = () => {
     value = ""
     onInput?.("")
@@ -117,8 +124,8 @@
   class={twMerge(`relative flex w-full flex-col gap-1 ${type === "text-area" ? "h-full" : ""} ${fill ? "min-h-0 flex-1" : ""}`, wrapperClass)}
   style={accentStyle(accent)}
 >
-  <!-- ⓘ пояснения - после подписи, как у Select и Switch: всплывает от окна (InfoHint) и не обрезается краем; без подписи значок стоит на её месте -->
-  <FieldLabel {label} info={help.info} for={uid} class={fill ? "shrink-0" : ""} />
+  <!-- Подпись без значка: ⓘ пояснения живёт внутри поля справа, в одном кластере с остальными значками -->
+  <FieldLabel {label} for={uid} class={fill ? "shrink-0" : ""} />
 
   <div class="relative flex w-full {fill ? 'min-h-0 flex-1 flex-col' : type === 'text-area' ? 'h-full items-center' : 'items-center'}">
     {#if type === "text-area"}
@@ -128,7 +135,7 @@
         bind:value
         class={twMerge(
           fieldBase,
-          `${fill ? "min-h-0 flex-1 resize-none" : "h-full min-h-20 resize-y"} py-2 leading-[1.5] ${help.copyButton && showClear ? "pr-18" : help.copyButton || showClear ? "pr-9" : ""}`,
+          `${fill ? "min-h-0 flex-1 resize-none" : "h-full min-h-20 resize-y"} py-2 leading-[1.5] ${padRight}`,
           componentClass,
         )}
         {disabled}
@@ -147,7 +154,7 @@
         bind:value
         class={twMerge(
           fieldBase,
-          `h-8 ${help.copyButton && showClear ? "pr-18" : isNumeric || help.copyButton || type === "password" || showClear ? "pr-9" : ""}`,
+          `h-8 ${padRight}`,
           componentClass,
         )}
         type={type === "number" ? "number" : type === "password" && !showPassword ? "password" : "text"}
@@ -167,55 +174,59 @@
       />
     {/if}
 
-    {#if type === "password" && !disabled}
-      <button
-        type="button"
-        class="absolute right-1.5 {iconButton}"
-        onclick={() => (showPassword = !showPassword)}
-        aria-label={showPassword ? $T("ui.password.hide") : $T("ui.password.show")}
+    {#if trailingCount > 0}
+      <!-- Кластер значков внутри поля справа: пояснение, копирование, очистка, глазок; у text-area - сверху -->
+      <div
+        class="absolute inset-y-0 {showNum ? 'right-9' : 'right-1.5'} flex items-center gap-0.5 {type === 'text-area'
+          ? 'items-start pt-1.5'
+          : ''}"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
-          <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
-            {#if showPassword}
-              <path d="M15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0" /><path d="M2 12c1.6-4.097 5.336-7 10-7s8.4 2.903 10 7c-1.6 4.097-5.336 7-10 7s-8.4-2.903-10-7" />
-            {:else}
-              <path
-                d="M10.73 5.073A11 11 0 0 1 12 5c4.664 0 8.4 2.903 10 7a11.6 11.6 0 0 1-1.555 2.788M6.52 6.519C4.48 7.764 2.9 9.693 2 12c1.6 4.097 5.336 7 10 7a10.44 10.44 0 0 0 5.48-1.52m-7.6-7.6a3 3 0 1 0 4.243 4.243"
-              /><path d="m4 4l16 16" />
-            {/if}
-          </g>
-        </svg>
-      </button>
-    {/if}
-
-    {#if showClear}
-      <button
-        type="button"
-        class="absolute {help.copyButton ? 'right-10' : 'right-1.5'} {type === 'text-area'
-          ? 'top-1.5'
-          : ''} {iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size-sm)"
-        onclick={clearField}
-        aria-label={$T("ui.clear_field")}
-      >
-        <CrossIcon />
-      </button>
-    {/if}
-
-    {#if help.copyButton && type !== "password" && !disabled}
-      <button
-        type="button"
-        class="absolute {type == 'number' ? 'right-10' : showClear ? 'right-10' : 'right-1.5'} {type === 'text-area'
-          ? 'top-1.5'
-          : ''} {iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size)"
-        onclick={async () => {
-          isCopied = await copyText(String(value ?? ""))
-          setTimeout(() => (isCopied = false), 1000)
-        }}
-        aria-label={$T("ui.copy_text")}
-      >
-        {#if !isCopied}<CopyIcon />{/if}
-        <CopiedChip show={isCopied} class="right-0" />
-      </button>
+        {#if help.info}<InfoHint text={help.info} />{/if}
+        {#if showCopy}
+          <button
+            type="button"
+            class="{iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size)"
+            onclick={async () => {
+              isCopied = await copyText(String(value ?? ""))
+              setTimeout(() => (isCopied = false), 1000)
+            }}
+            aria-label={$T("ui.copy_text")}
+          >
+            {#if !isCopied}<CopyIcon />{/if}
+            <CopiedChip show={isCopied} class="right-0" />
+          </button>
+        {/if}
+        {#if showClear}
+          <button
+            type="button"
+            class="{iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size-sm)"
+            onclick={clearField}
+            aria-label={$T("ui.clear_field")}
+          >
+            <CrossIcon />
+          </button>
+        {/if}
+        {#if showEye}
+          <button
+            type="button"
+            class={iconButton}
+            onclick={() => (showPassword = !showPassword)}
+            aria-label={showPassword ? $T("ui.password.hide") : $T("ui.password.show")}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
+              <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+                {#if showPassword}
+                  <path d="M15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0" /><path d="M2 12c1.6-4.097 5.336-7 10-7s8.4 2.903 10 7c-1.6 4.097-5.336 7-10 7s-8.4-2.903-10-7" />
+                {:else}
+                  <path
+                    d="M10.73 5.073A11 11 0 0 1 12 5c4.664 0 8.4 2.903 10 7a11.6 11.6 0 0 1-1.555 2.788M6.52 6.519C4.48 7.764 2.9 9.693 2 12c1.6 4.097 5.336 7 10 7a10.44 10.44 0 0 0 5.48-1.52m-7.6-7.6a3 3 0 1 0 4.243 4.243"
+                  /><path d="m4 4l16 16" />
+                {/if}
+              </g>
+            </svg>
+          </button>
+        {/if}
+      </div>
     {/if}
 
     {#if isNumeric && !readonly && !disabled}
