@@ -83,6 +83,7 @@
 - [ChatPins, A_CLOUD_CHAT_PINS, 7009]                    # OK!: закреплённые чаты пользователя
 - [ChatEditGroup, A_CLOUD_CHAT_EDIT_GROUP, 7010]         # OK!: чат создан или изменён
 - [ChatRemoveUser, A_CLOUD_CHAT_REMOVE_USER, 7011]       # OK!: пользователь удалён из чата
+- [UserConnection, A_CLOUD_USER_CONNECTION, 7012]        # OK!: пользователь в сети или ушёл из сети (присутствие в чатах)
 
 # Устройства в облаке (7100..7199)
 - [DeviceMessages, A_CLOUD_DEVICE_MESSAGES, 7100]        # GET/OK!: страница журнала устройства

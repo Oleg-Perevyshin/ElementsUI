@@ -637,6 +637,7 @@ test("словарь: коды облака DevCloud, неизвестный к�
     ChatPins: 7009,
     ChatEditGroup: 7010,
     ChatRemoveUser: 7011,
+    UserConnection: 7012,
     DeviceMessages: 7100,
     DeviceConnection: 7101,
     DeviceLeaveGroup: 7102,
