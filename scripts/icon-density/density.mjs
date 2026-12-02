@@ -15,8 +15,17 @@ const DIRS = [path.join(ROOT, "src/lib/libIcons"), path.join(STACK, "DevCloud/sr
 const JSON_PATH = path.join(os.tmpdir(), "icon-audit.json")
 /* Метки: крест, плюс, стрелки, точки, грипы, галочки, гамбургер, стоп-квадрат */
 const B = new Set([
-  "CrossIcon", "PlusIcon", "ArrowIcon", "MoreIcon", "Dots", "IconGripVerticalLeft", "IconGripVerticalRight",
-  "IconGripVerticalDual", "MoveVerticalIcon", "BackIcon", "MessageSent", "MenuOpen", "StopIcon",
+  "CrossIcon",
+  "PlusIcon",
+  "ArrowIcon",
+  "MoreIcon",
+  "Dots",
+  "IconGripVerticalLeft",
+  "IconGripVerticalDual",
+  "MoveVerticalIcon",
+  "MessageSent",
+  "MenuOpen",
+  "StopIcon",
 ])
 /* Logo - бренд, MessageRead - неквадратный viewBox, правится вручную */
 const SKIP = new Set(["Logo", "MessageRead"])
@@ -31,14 +40,21 @@ async function audit() {
       const src = fs.readFileSync(path.join(dir, f), "utf8")
       const m = src.match(/<svg[\s\S]*<\/svg>/)
       if (!m) continue
-      let svg = m[0].replace(/currentColor/g, "#000").replace(/\{\.\.\.props\}/g, "").replace(/\{[^}]*\}/g, "")
+      let svg = m[0]
+        .replace(/currentColor/g, "#000")
+        .replace(/\{\.\.\.props\}/g, "")
+        .replace(/\{[^}]*\}/g, "")
       const vb = (svg.match(/viewBox="([^"]+)"/) || [])[1] || "?"
       const sw = (svg.match(/stroke-width="([^"]+)"/) || [])[1] || "-"
       svg = svg.replace(/width="[^"]*"/, 'width="96"').replace(/height="[^"]*"/, 'height="96"')
       if (!/width="96"/.test(svg)) svg = svg.replace("<svg", '<svg width="96" height="96"')
       try {
         const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-        let minX = 99, minY = 99, maxX = -1, maxY = -1, ink = 0
+        let minX = 99,
+          minY = 99,
+          maxX = -1,
+          maxY = -1,
+          ink = 0
         for (let y = 0; y < info.height; y++) {
           for (let x = 0; x < info.width; x++) {
             const a = data[(y * info.width + x) * info.channels + 3]
@@ -51,7 +67,8 @@ async function audit() {
             }
           }
         }
-        const w = maxX - minX + 1, h = maxY - minY + 1
+        const w = maxX - minX + 1,
+          h = maxY - minY + 1
         rows.push({
           icon: f.replace(".svelte", ""),
           src: dir.includes("libIcons") ? "lib" : "app",
@@ -77,7 +94,10 @@ function normalize() {
   for (const r of readRows()) {
     if (r.err || SKIP.has(r.icon)) continue
     const m = (r.vb || "").split(/[\s,]+/).map(Number)
-    if (m.length !== 4 || m[2] !== m[3]) { console.log(`${r.icon}: пропуск (viewBox ${r.vb} не квадратный)`); continue }
+    if (m.length !== 4 || m[2] !== m[3]) {
+      console.log(`${r.icon}: пропуск (viewBox ${r.vb} не квадратный)`)
+      continue
+    }
     const vb = m[2]
     const target = B.has(r.icon) ? 14 : 20
     const raw = fs.readFileSync(r.file, "utf8")
@@ -88,12 +108,15 @@ function normalize() {
     const tail = raw.slice(close)
     const r96 = 96 / vb
     const [px0, py0, px1, py1] = r.bbox
-    const x0 = px0 / r96, y0 = py0 / r96, x1 = (px1 + 1) / r96, y1 = (py1 + 1) / r96
+    const x0 = px0 / r96,
+      y0 = py0 / r96,
+      x1 = (px1 + 1) / r96,
+      y1 = (py1 + 1) / r96
     const s = (vb * target) / 24 / Math.max(x1 - x0, y1 - y0)
     const outer = 24 / vb
     const k = outer * s
-    const tx = outer * (vb / 2 - s * (x0 + x1) / 2)
-    const ty = outer * (vb / 2 - s * (y0 + y1) / 2)
+    const tx = outer * (vb / 2 - (s * (x0 + x1)) / 2)
+    const ty = outer * (vb / 2 - (s * (y0 + y1)) / 2)
     const hasStroke = /stroke="(?!none)/.test(inner) || /stroke="(?!none)/.test(head)
     if (hasStroke) inner = inner.replace(/stroke-width="([\d.]+)"/g, () => `stroke-width="${(1.7 / k).toFixed(4)}"`)
     const newHead = head.replace(/viewBox="[^"]*"/, 'viewBox="0 0 24 24"')
@@ -109,8 +132,13 @@ function refine() {
     if (r.err || SKIP.has(r.icon)) continue
     const raw = fs.readFileSync(r.file, "utf8")
     const m = raw.match(/<g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+)\)"([^>]*)>/)
-    if (!m) { console.log(`${r.icon}: нет обёртки, пропуск`); continue }
-    const tx = +m[1], ty = +m[2], k = +m[3]
+    if (!m) {
+      console.log(`${r.icon}: нет обёртки, пропуск`)
+      continue
+    }
+    const tx = +m[1],
+      ty = +m[2],
+      k = +m[3]
     const hasStroke = /stroke-width="/.test(m[4])
     const target = B.has(r.icon) ? 14 : 20
     const [px0, py0, px1, py1] = r.bbox
@@ -120,7 +148,10 @@ function refine() {
     const k2 = k * f
     const tx2 = 12 - f * (12 - tx)
     const ty2 = 12 - f * (12 - ty)
-    let out = raw.replace(m[0], `<g transform="translate(${tx2.toFixed(4)} ${ty2.toFixed(4)}) scale(${k2.toFixed(4)})"${hasStroke ? ` stroke-width="${(1.7 / k2).toFixed(4)}"` : ""}>`)
+    let out = raw.replace(
+      m[0],
+      `<g transform="translate(${tx2.toFixed(4)} ${ty2.toFixed(4)}) scale(${k2.toFixed(4)})"${hasStroke ? ` stroke-width="${(1.7 / k2).toFixed(4)}"` : ""}>`,
+    )
     if (hasStroke) out = out.replace(/stroke-width="[\d.]+"/g, `stroke-width="${(1.7 / k2).toFixed(4)}"`)
     const open = out.indexOf(">", out.indexOf("<svg")) + 1
     let head = out.slice(0, open)
@@ -133,11 +164,16 @@ function refine() {
 
 async function sheet(out) {
   const rows = readRows().filter((r) => !r.err && r.icon !== "Logo")
-  const CELL = 76, COLS = 8, ICON = 40
+  const CELL = 76,
+    COLS = 8,
+    ICON = 40
   const cells = []
   for (const r of rows) {
     let svg = (fs.readFileSync(r.file, "utf8").match(/<svg[\s\S]*<\/svg>/) || [""])[0]
-    svg = svg.replace(/currentColor/g, "#111").replace(/\{\.\.\.props\}/g, "").replace(/\{[^}]*\}/g, "")
+    svg = svg
+      .replace(/currentColor/g, "#111")
+      .replace(/\{\.\.\.props\}/g, "")
+      .replace(/\{[^}]*\}/g, "")
     svg = svg.replace(/width="[^"]*"/, `width="${ICON}"`).replace(/height="[^"]*"/, `height="${ICON}"`)
     if (!svg.includes(`width="${ICON}"`)) svg = svg.replace("<svg", `<svg width="${ICON}" height="${ICON}"`)
     const buf = await sharp(Buffer.from(svg)).resize(ICON, ICON, { fit: "contain", background: "#fff" }).png().toBuffer()
@@ -146,7 +182,10 @@ async function sheet(out) {
     )
     cells.push(
       await sharp({ create: { width: CELL, height: CELL, channels: 3, background: "#ffffff" } })
-        .composite([{ input: buf, left: (CELL - ICON) / 2, top: 6 }, { input: label, left: 0, top: CELL - 22 }])
+        .composite([
+          { input: buf, left: (CELL - ICON) / 2, top: 6 },
+          { input: label, left: 0, top: CELL - 22 },
+        ])
         .png()
         .toBuffer(),
     )

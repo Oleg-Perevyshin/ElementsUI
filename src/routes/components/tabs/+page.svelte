@@ -7,9 +7,7 @@
   import ComponentExample from "../../ComponentExample.svelte"
   import Input from "#lib/Input/Input.svelte"
   import IconGripVerticalLeft from "#lib/libIcons/IconGripVerticalLeft.svelte"
-  import IconGripVerticalRight from "#lib/libIcons/IconGripVerticalRight.svelte"
   import Tabs from "#lib/Tabs/Tabs.svelte"
-  import IconGripHorizontalDown from "../../../appIcons/IconGripHorizontalDown.svelte"
   import IconGripHorizontalUp from "../../../appIcons/IconGripHorizontalUp.svelte"
   import { formatObjectToString, L, RenderMarkdown } from "../../common"
   import readmeRaw from "#lib/Tabs/README.md?raw"
@@ -93,8 +91,8 @@ ${formatObjectToString(tabsComponent.properties as ITabsProps)}
       <Tabs
         items={[
           { name: "Tab1", icon: IconGripHorizontalUp, class: "flex-col" },
-          { name: "Tab2", icon: IconGripVerticalRight, class: "flex-row-reverse" },
-          { name: "Tab3", icon: IconGripHorizontalDown, class: "flex-col-reverse" },
+          { name: "Tab2", icon: IconGripVerticalLeft, mirror: "x", class: "flex-row-reverse" },
+          { name: "Tab3", icon: IconGripHorizontalUp, mirror: "y", class: "flex-col-reverse" },
           { name: "Tab4", icon: IconGripVerticalLeft },
         ]}
         children={Tab}

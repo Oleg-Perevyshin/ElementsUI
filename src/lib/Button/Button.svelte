@@ -127,6 +127,8 @@
     {:else}
       <Icon
         icon={content?.icon}
+        mirror={content?.mirror}
+        rotate={content?.rotate}
         class="flex aspect-square w-(--icon-size) max-w-full shrink-0 items-center justify-center overflow-visible [&_svg]:size-full"
       />
     {/if}

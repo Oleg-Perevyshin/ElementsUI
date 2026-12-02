@@ -38,6 +38,12 @@ export type { LoRaParams, LoRaParam, LoRaValues, ILoRaParamConfig, ILoRaOption }
 /* Иконка: SVG-разметка или компонент */
 export type IconSource = Component<any> | string
 
+/* Отзеркаливание глифа: true/"x" - по горизонтали, "y" - по вертикали, "xy" - по обеим оси; парные направления одной иконкой */
+export type IconMirror = boolean | "x" | "y" | "xy"
+
+/* Поворот глифа по часовой стрелке: ортогональные направления одной иконкой (вправо/вниз/влево/вверх) */
+export type IconRotate = 0 | 90 | 180 | 270
+
 /* Свойства компонента по типу GUI - источник типа UIComponent и реестра COMPONENTS */
 export interface UIComponentPropsMap {
   Accordion: IAccordionProps
@@ -165,6 +171,10 @@ export interface IButtonProps {
     name?: string
     info?: { text: string; side: "top" | "bottom" | "left" | "right" }
     icon?: IconSource | null
+    /* Отзеркалить значок: true/"x" - по горизонтали, "y" - по вертикали, "xy" - по обеим; один глиф на парные направления, без плодения иконок */
+    mirror?: IconMirror
+    /* Повернуть значок по часовой стрелке: ортогональные направления одним глифом */
+    rotate?: IconRotate
   }
   /* Кнопка открывает всплывающую панель (Dropdown, своё меню): aria-haspopup, aria-expanded и aria-controls на самой кнопке */
   aria?: { haspopup?: "menu" | "dialog" | "listbox" | true; expanded?: boolean; controls?: string }
@@ -689,6 +699,10 @@ export interface ITabsProps {
     id?: string
     name?: string
     icon?: IconSource
+    /* Отзеркалить значок вкладки: true/"x" - по горизонтали, "y" - по вертикали, "xy" - по обеим */
+    mirror?: IconMirror
+    /* Повернуть значок вкладки по часовой стрелке */
+    rotate?: IconRotate
     class?: string
     children?: Snippet
     onClick?: () => void

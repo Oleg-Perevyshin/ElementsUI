@@ -9,7 +9,6 @@
   import ButtonProps from "#lib/Button/ButtonProps.svelte"
   import IconGripVerticalDual from "#lib/libIcons/IconGripVerticalDual.svelte"
   import IconGripHorizontalUp from "../../../appIcons/IconGripHorizontalUp.svelte"
-  import IconGripHorizontalDown from "../../../appIcons/IconGripHorizontalDown.svelte"
   import readmeRaw from "#lib/Button/README.md?raw"
 
   let readmeHtml = $state("")
@@ -80,7 +79,7 @@ ${formatObjectToString(buttonComponent.properties as IButtonProps)}
       </div>
       <div class="flex h-10 items-center justify-around">
         <Button content={{ icon: IconGripHorizontalUp }} wrapperClass="w-10 h-10" variant="primary" accent="purple" componentClass="rounded-full" />
-        <Button content={{ icon: IconGripHorizontalDown, info: { text: "Info for Icon Button", side: "right" } }} wrapperClass="w-10" />
+        <Button content={{ icon: IconGripHorizontalUp, mirror: "y", info: { text: "Info for Icon Button", side: "right" } }} wrapperClass="w-10" />
       </div>
     </div>
   {/snippet}

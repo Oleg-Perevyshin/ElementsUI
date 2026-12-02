@@ -10,6 +10,8 @@
   import { onMount, tick, untrack, type Snippet } from "svelte"
   import { SvelteMap } from "svelte/reactivity"
   import ButtonClear from "../libIcons/ButtonClear.svelte"
+  import ArrowIcon from "../libIcons/ArrowIcon.svelte"
+  import Icon from "../Icon.svelte"
   import { T } from "../locales/i18n"
   import Button from "../Button/Button.svelte"
   import Modal from "../Modal.svelte"
@@ -451,7 +453,12 @@
                   class="inline-flex cursor-pointer items-center rounded px-1 text-(--muted-color) transition-colors duration-150 hover:bg-(--back-color) hover:text-(--font-color)"
                   onclick={() => sortBy(key)}
                 >
-                  ↑↓
+                  <!-- Направление сортировки - один глиф стрелки поворотом: вверх/вниз -->
+                  {#if sortState.key === key}
+                    <Icon icon={ArrowIcon} rotate={sortState.direction === 1 ? 270 : 90} class="flex size-(--icon-size-sm) [&_svg]:h-full [&_svg]:w-full" />
+                  {:else}
+                    ↑↓
+                  {/if}
                 </button>
               {/if}
             </div>
