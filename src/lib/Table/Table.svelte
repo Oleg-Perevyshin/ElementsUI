@@ -10,7 +10,6 @@
   import { onMount, tick, untrack, type Snippet } from "svelte"
   import { SvelteMap } from "svelte/reactivity"
   import ButtonClear from "../libIcons/ButtonClear.svelte"
-  import ArrowIcon from "../libIcons/ArrowIcon.svelte"
   import Icon from "../Icon.svelte"
   import { T } from "../locales/i18n"
   import Button from "../Button/Button.svelte"
