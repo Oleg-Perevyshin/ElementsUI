@@ -121,6 +121,14 @@ export const createCanParser = ({ sessionTimeoutMs = 2000, maxPacketBytes = 8192
         const dlc = parseInt(dlcHex, 16)
         const size = Math.min(type === "T" ? Math.min(dlc, 8) : fdLength(dlc), dataHex.length >> 1)
         const data = hexToBytes(dataHex.slice(0, size * 2))!
+        /* Однокадровый пакет (frame 0 + last) самодостаточен: декодируем сразу, не трогая многокадровые сессии.
+           Иначе частые однокадровые пакеты (уставки 500 Гц) с тем же 3-битным counter сбрасывают сборку большого ответа того же отправителя */
+        if (id.frame === 0 && id.last) {
+          const parsed = decodeRecords(data)
+          if (parsed.status === "complete")
+            messages.push({ canId, priority: id.priority, srcBusID: id.srcBusID, counter: id.counter, data: data.subarray(0, parsed.length), timestamp: now })
+          return end + 1
+        }
         const key = (id.srcBusID << 3) | id.counter
         let session = sessions.get(key)
         if (id.frame === 0 && session?.next !== 0) session = undefined /* кадр 0 - новый пакет, если это не переход номера через 127 */

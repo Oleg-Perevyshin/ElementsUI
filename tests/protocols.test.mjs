@@ -377,6 +377,24 @@ test("CAN: сборка пакета из потока slcan в любом ме�
   }
 })
 
+test("CAN: однокадровые пакеты с тем же counter не сбрасывают сборку многокадрового ответа (уставки 500 Гц)", () => {
+  /* CAN FD: большой ответ (много кадров) и частые однокадровые пакеты того же отправителя с тем же 3-битным counter */
+  const big = m.canFragments(bytes(REF.multiRecords), true, SENDER)
+  const smallRecords = m.encodeRecords([{ trgBusID: 0xffff, har: 0x0049, payload: new Uint8Array([0xa0]) }])
+  const small = m.canFragments(smallRecords, true, { priority: 2, srcBusID: 0xabcd, counter: 5 })
+  assert.ok(big.length > 1)
+  assert.equal(small.length, 1)
+  const frames = []
+  for (const frame of big) {
+    frames.push(frame, small[0]) /* после каждого кадра большого ответа - однокадровый пакет с тем же counter */
+  }
+  const messages = m.createCanParser().push(new TextEncoder().encode(frames.map((frame) => m.encodeSlcanFrame(frame, true)).join("")), 0)
+  const bigMsgs = messages.filter((message) => message.data.length === bytes(REF.multiRecords).length)
+  assert.equal(bigMsgs.length, 1, "большой ответ собран несмотря на однокадровые пакеты с тем же counter")
+  assert.deepEqual([...bigMsgs[0].data], [...bytes(REF.multiRecords)])
+  assert.equal(messages.length, 1 + big.length) /* большой ответ + по малому пакету на каждый его кадр */
+})
+
 test("CAN: чередование пакетов, пропуск кадра, стандартный ID и remote, таймаут сессии", () => {
   const a = m.canFragments(bytes(REF.multiRecords), false, SENDER)
   const b = m.canFragments(bytes(REF.records), false, { priority: 1, srcBusID: 0xabcd, counter: 6 })
