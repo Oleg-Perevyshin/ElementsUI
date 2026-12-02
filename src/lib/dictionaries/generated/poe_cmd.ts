@@ -69,6 +69,8 @@ export const DEFAULT_ARGUMENT_CODES: Record<string, number> = {
   DeviceLeaveGroup: 7102,
   DeviceLeaveGroups: 7103,
   DeviceResetToken: 7104,
+  DeviceState: 7105,
+  DeviceTransfers: 7106,
 }
 
 /* Важность команды на CAN по коду: 0 - самый важный, 3 - фон; команды без своей важности - PRIORITY_DEFAULT */

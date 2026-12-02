@@ -109,6 +109,8 @@ typedef enum {
   A_CLOUD_DEVICE_LEAVE_GROUP        = 7102, /* SET/OK!: выход из группы устройства */
   A_CLOUD_DEVICE_LEAVE_GROUPS       = 7103, /* SET: выход из групп всех устройств */
   A_CLOUD_DEVICE_RESET_TOKEN        = 7104, /* SET/OK!: сброс токена устройства (TOFU) */
+  A_CLOUD_DEVICE_STATE              = 7105, /* OK!: свежее устройство (роли, состав, ожидающая передача) */
+  A_CLOUD_DEVICE_TRANSFERS          = 7106, /* OK!: список передач устройства пользователя */
 } api_argument_t;
 
 /* Важность команды на CAN по коду аргумента: 0 - самый важный, 3 - фон; команды без своей важности - CMD_PRIORITY_DEFAULT */

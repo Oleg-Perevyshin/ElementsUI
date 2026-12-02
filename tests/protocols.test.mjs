@@ -643,6 +643,8 @@ test("словарь: коды облака DevCloud, неизвестный к�
     DeviceLeaveGroup: 7102,
     DeviceLeaveGroups: 7103,
     DeviceResetToken: 7104,
+    DeviceState: 7105,
+    DeviceTransfers: 7106,
   }
   for (const [name, code] of Object.entries(cloud)) assert.equal(m.DEFAULT_ARGUMENT_CODES[name], code, name)
   for (const [name, code] of Object.entries(m.DEFAULT_ARGUMENT_CODES)) assert.ok(name in cloud ? code >= 7000 && code <= 7999 : code < 4096, name)
