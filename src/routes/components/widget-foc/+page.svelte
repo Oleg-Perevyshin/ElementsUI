@@ -16,52 +16,57 @@
     RenderMarkdown(readmeRaw).then((html) => (readmeHtml = html))
   })
 
-  /* Имитация привода подвеса 491-03: мотор DC-3514C, держит угол около 164° */
+  /* Имитация привода 00.00.491-03: мотор DC-3515C, режим FOC по току, держит угол около 164° */
   const FACTORY: Partial<IWidgetFOCData> = {
     M_Type: 0,
     M_PP: 7,
-    M_R: 2.6,
-    M_L: 0.0026,
-    M_KV: 200,
+    M_R: 2.55,
+    M_L: 0.000214,
+    M_KV: 0,
     M_Dir: 1,
-    ZEA: 61.2,
-    M_VL: 4,
-    M_CL: 0.15,
+    ZEA: 104.9,
+    M_VL: 12,
+    M_CL: 0.5,
     M_VLL: 1432.4,
     M_CTO: 200,
-    M_Torq: 0,
-    M_Mod: 0,
-    C_Kp: 1.634,
-    C_Ki: 1633.6,
+    M_Torq: 3,
+    M_Mod: 1,
+    C_Kp: 0.336,
+    C_Ki: 3943,
     C_Kd: 0,
-    C_Lim: 4,
+    C_Lim: 12,
     C_Ramp: 0,
-    V_Kp: 0.00236,
-    V_Ki: 0.0733,
+    V_Kp: 0.000219,
+    V_Ki: 0.0108,
     V_Kd: 0,
-    V_Lim: 4,
-    V_Ramp: 800,
-    A_Kp: 42,
-    A_Lim: 1432.4,
-    A_Ramp: 0,
+    V_Lim: 0.5,
+    V_Ramp: 500,
+    A_Kp: 34.4,
+    A_Lim: 720,
+    A_Ramp: 5729.6,
     S_Gain: -0.0543,
     S_OffA: 1.246,
     S_OffB: 1.247,
     S_OffC: 1.244,
-    S_VTf: 0.005,
-    S_CTf: 0.00032,
-    TuneHz: 40,
+    S_VTf: 0.001,
+    S_CTf: 0.000127,
+    TuneHz: 35,
     Run: 0,
   }
-  let foc: Partial<IWidgetFOCData> = $state({ ...FACTORY, Ang: 164.3, Vel: 0, Iq: -0.004, Uq: 0.03, Flg: 0x11 })
+  let foc: Partial<IWidgetFOCData> = $state({ ...FACTORY, Ang: 164.3, Vel: 0, Iq: -0.004, Uq: 0.03, IA: 0.003, IB: -0.002, IC: -0.001, Flg: 0x11 })
   const timer = setInterval(() => {
     const on = (Number(foc.Flg) & 1) === 1
+    const ia = on ? 0.003 + (Math.random() - 0.5) * 0.006 : 0
+    const ib = on ? -0.002 + (Math.random() - 0.5) * 0.006 : 0
     foc = {
       ...foc,
       Ang: 164.3 + (Math.random() - 0.5) * 0.1,
       Vel: on ? (Math.random() - 0.5) * 0.4 : 0,
       Iq: on ? -0.004 + (Math.random() - 0.5) * 0.01 : 0,
       Uq: on ? 0.03 : 0,
+      IA: ia,
+      IB: ib,
+      IC: -(ia + ib),
     }
   }, 1000)
   onDestroy(() => clearInterval(timer))
@@ -124,6 +129,7 @@ onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "FOC" })}
         label={{ name: "Выключен, ноль не найден (только просмотр)" }}
         value={{ ...FACTORY, Ang: 12.5, Vel: 0, Iq: 0, Uq: 0, Flg: 0 }}
       />
+      <WidgetFOC accent="red" label={{ name: "Авария привода (только просмотр)" }} value={{ ...FACTORY, Ang: 164.3, Vel: 0, Iq: 0, Uq: 0, Flg: 0x50 }} />
     </div>
   {/snippet}
 </ComponentExample>

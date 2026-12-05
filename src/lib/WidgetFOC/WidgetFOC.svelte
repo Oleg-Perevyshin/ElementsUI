@@ -52,6 +52,7 @@
   const flag = (bit: number) => flags !== undefined && (flags & bit) !== 0
   const enabled = $derived(flag(0x01))
   const busy = $derived(flag(0x04) || flag(0x20))
+  const fault = $derived(flag(0x40))
   /* Чип нуля живёт в разделе «Мотор» рядом с поиском нуля, остальные - в шапке */
   const zeroChip = $derived(flags === undefined ? null : flag(0x10) ? { key: "zero", color: "var(--green-text)" } : { key: "noZero", color: "var(--red-text)" })
   const chips = $derived(
@@ -62,6 +63,7 @@
           ...(flag(0x04) ? [{ key: "calibrating", color: "var(--purple-text)" }] : []),
           ...(flag(0x20) ? [{ key: "busy", color: "var(--purple-text)" }] : []),
           ...(flag(0x08) ? [{ key: "timeout", color: "var(--red-text)" }] : []),
+          ...(fault ? [{ key: "fault", color: "var(--red-text)" }] : []),
         ],
   )
 
@@ -125,7 +127,7 @@
   const polePairs = $derived(read("M_PP") ?? 0)
   const zeroTravel = $derived(
     Number.isInteger(polePairs) && polePairs > 0
-      ? $T("widget.foc.zero.travel", { degrees: (270 / polePairs).toLocaleString($Language, { maximumFractionDigits: 1 }) })
+      ? $T("widget.foc.zero.travel", { degrees: ((flag(0x10) ? 120 : 240) / polePairs).toLocaleString($Language, { maximumFractionDigits: 1 }) })
       : $T("widget.foc.zero.travel.unknown"),
   )
 
@@ -174,18 +176,18 @@
   }
 
   let tuneHz = $state<number | undefined>(undefined)
-  const tuneShown = $derived(tuneHz ?? read("TuneHz") ?? 40)
+  const tuneShown = $derived(tuneHz ?? read("TuneHz") ?? 35)
   let tuneWait = $state(false)
   let tuneSeen = false
   let tuneTimer: ReturnType<typeof setTimeout> | undefined
   onDestroy(() => clearTimeout(tuneTimer))
-  /* Пока BUSY стоит - замер идёт, страховка перезапускается; снялся - результат готов */
+  /* Пока BUSY стоит - замер идёт (до 15 с), страховка перезапускается; снялся - результат готов */
   $effect(() => {
     if (!tuneWait) return
     if (busy) {
       tuneSeen = true
       clearTimeout(tuneTimer)
-      tuneTimer = setTimeout(() => (tuneWait = false), 2500)
+      tuneTimer = setTimeout(() => (tuneWait = false), 25000)
       return
     }
     if (tuneSeen) {
@@ -204,7 +206,7 @@
     tuneTimer = setTimeout(() => {
       tuneWait = false
       onRefresh?.()
-    }, 2500)
+    }, 25000)
   }
 
   const hasCurrentSensor = $derived(value.IA !== undefined && value.IB !== undefined && value.IC !== undefined)
@@ -343,15 +345,15 @@
             wrapperClass="w-24"
             type="number"
             value={tuneShown}
-            number={{ minNum: 5, maxNum: 60, step: 1 }}
-            disabled={busy || tuneWait}
+            number={{ minNum: 5, maxNum: 100, step: 1 }}
+            disabled={busy || tuneWait || fault}
             onUpdate={(v) => (tuneHz = Number(v))}
           />
           <UI.Button
             wrapperClass="w-40"
             variant="primary"
             content={{ name: $T("widget.foc.tune") }}
-            disabled={!enabled || busy || tuneWait}
+            disabled={!enabled || busy || tuneWait || fault}
             confirm={$T("widget.foc.tune.confirm")}
             onClick={tune}
           />
@@ -383,7 +385,7 @@
               componentClass="px-3 whitespace-nowrap"
               variant="primary"
               content={{ name: $T("widget.foc.zero") }}
-              disabled={!enabled || busy}
+              disabled={flags === undefined || busy || fault}
               confirm={`${$T("widget.foc.zero.confirm")}\n\n${zeroTravel}`}
               onClick={onZero}
             />

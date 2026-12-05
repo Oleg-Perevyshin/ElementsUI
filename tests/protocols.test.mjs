@@ -708,3 +708,27 @@ test("Набор команд: адреса и флаг ответа по умо
   assert.equal(m.normalizeSavedCommands({ SimpleSerial: [{ data: "AT" }], "xPOE-Debug": [], POECanable: [] }), null)
   assert.equal(m.normalizeSavedCommands(null), null)
 })
+
+test("Команда шины (POECanable/RS485): имена и коды HAR, HEX байтами, YAML/JSON и 0x.. CBOR", () => {
+  const byName = m.encodeBusCommandRecord({ header: "SET", argument: "MotionAngle", TrgBusID: "F63F", SrcBusID: "0000", Reply: true, data: "{Angle: 90}" })
+  assert.equal(byName.srcBusID, 0)
+  assert.equal(byName.record.trgBusID, 0xf63f)
+  assert.equal(byName.record.har, m.encodeHar("SET", "MotionAngle", true))
+  assert.deepEqual(m.cborToValue(byName.record.payload), { Angle: 90 })
+
+  const byCode = m.encodeBusCommandRecord({ header: "0", argument: "1", TrgBusID: "", SrcBusID: "", Reply: false, data: "" })
+  assert.equal(byCode.srcBusID, 0)
+  assert.equal(byCode.record.trgBusID, 0xffff)
+  assert.equal(byCode.record.har, m.makeHar(0, 1, false))
+  assert.equal(byCode.record.payload.length, 0)
+
+  const byHex = m.encodeBusCommandRecord({ header: "SET", argument: "ModuleConfig", data: "0A 1B" })
+  assert.deepEqual(m.cborToValue(byHex.record.payload), Uint8Array.of(0x0a, 0x1b))
+
+  const byRawCbor = m.encodeBusCommandRecord({ header: "GET", argument: "ModuleConfig", data: "0xA16843666747726F757063464F43" })
+  assert.deepEqual(m.cborToValue(byRawCbor.record.payload), { CfgGroup: "FOC" })
+
+  assert.throws(() => m.encodeBusCommandRecord({ header: "BAD", argument: "ModuleInfo" }), /Header/)
+  assert.throws(() => m.encodeBusCommandRecord({ header: "GET", argument: "NoSuchArg" }), /Argument/)
+  assert.throws(() => m.encodeBusCommandRecord({ header: "GET", argument: "ModuleInfo", TrgBusID: "ZZZZ" }), /TargetID/)
+})

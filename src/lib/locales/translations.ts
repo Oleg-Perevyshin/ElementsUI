@@ -163,9 +163,9 @@ const translations = {
   "sensor.opt.ccw": { ru: "Против часовой", en: "Counterclockwise", zh: "逆时针" },
   "sensor.opt.cw": { ru: "По часовой", en: "Clockwise", zh: "顺时针" },
   "sensor.hint.poll": {
-    ru: "Как часто устройство читает угол, **100-1000 Гц**.\nЧаще - точнее скорость и быстрее отклик контура\nРеже - меньше нагрузка на процессор",
-    en: "How often the device reads the angle, **100-1000 Hz**.\nFaster - more accurate speed and quicker loop response\nSlower - less CPU load",
-    zh: "设备读取角度的频率，**100-1000 Hz**。\n越快 - 速度越准、控制环响应越快\n越慢 - 处理器负载越小",
+    ru: "Частота самостоятельного опроса, **100-1000 Гц** (для автономного режима). В синхронном контуре (например, FOC 5 кГц) угол читается на частоте контура.\nЧаще - точнее скорость и быстрее отклик\nРеже - меньше нагрузка на процессор",
+    en: "Standalone poll rate, **100-1000 Hz** (for autonomous polling). In a synchronous loop (e.g. 5 kHz FOC) the angle is sampled at the loop rate.\nFaster - more accurate speed and quicker response\nSlower - less CPU load",
+    zh: "独立轮询频率，**100-1000 Hz**（独立模式）。在同步控制环（如 5 kHz FOC）中按控制环频率采样角度。\n越快 - 速度越准、响应越快\n越慢 - 处理器负载越小",
   },
   "sensor.hint.bandwidth": {
     ru: "Как быстро угол успевает за валом. Чип сглаживает угол внутри себя, полоса - насколько сильно.\n**×1** - сглаживание сильнее всего: угол самый ровный, но при резком разгоне немного отстаёт от вала\n**×2 ... ×128** - во столько раз быстрее угол догоняет вал, но тем сильнее дрожит последний знак\nМедленный вал и точное положение - **×1**\nБыстрые разгоны и высокие обороты, контур регулятора по углу или скорости - **×8** и выше",
@@ -183,9 +183,9 @@ const translations = {
     zh: "迟滞窗口：转动小于窗口时角度不变。消除静止时的角度抖动。\n**0°** - 无迟滞\n**0.022°** - 出厂设置",
   },
   "sensor.hint.velFilter": {
-    ru: "Сглаживание скорости в прошивке, подпись - постоянная времени при текущей частоте опроса.\n**Нет** - без задержки, если скорость идёт в контур регулятора\nБольше - ровнее показания, но скорость запаздывает",
-    en: "Speed smoothing in the firmware, the label is the time constant at the current poll rate.\n**None** - no delay, when the speed feeds a control loop\nMore - steadier readings, but the speed lags",
-    zh: "固件中的速度平滑，标签为当前轮询频率下的时间常数。\n**无** - 无延迟，用于速度进入控制环时\n越大 - 读数越平稳，但速度滞后",
+    ru: "Сглаживание скорости в прошивке; подпись - постоянная времени при выбранной частоте опроса (в синхронном контуре сглаживание идёт на частоте контура).\n**Нет** - без задержки, рекомендуется для контура регулятора\nБольше - ровнее показания, но скорость запаздывает",
+    en: "Speed smoothing in the firmware; the label is the time constant at the selected poll rate (in a synchronous loop smoothing runs at the loop rate).\n**None** - no delay, recommended for a control loop\nMore - steadier readings, but the speed lags",
+    zh: "固件中的速度平滑；标签为所选轮询频率下的时间常数（在同步控制环中按控制环频率平滑）。\n**无** - 无延迟，推荐用于控制环\n越大 - 读数越平稳，但速度滞后",
   },
   "sensor.unit.cycles": { ru: "цикл.", en: "cycles", zh: "周期" },
   "sensor.opt.avg1": { ru: "Нет", en: "None", zh: "无" },
@@ -801,6 +801,7 @@ const translations = {
   "widget.foc.flag.calibrating": { ru: "калибровка нуля", en: "zero calibration", zh: "零点校准" },
   "widget.foc.flag.busy": { ru: "занят процедурой", en: "busy", zh: "执行程序中" },
   "widget.foc.flag.timeout": { ru: "поток уставок прервался", en: "setpoint stream lost", zh: "设定值流中断" },
+  "widget.foc.flag.fault": { ru: "авария", en: "fault", zh: "故障" },
   "widget.foc.angle": { ru: "Угол", en: "Angle", zh: "角度" },
   "widget.foc.speed": { ru: "Скорость", en: "Speed", zh: "速度" },
   "widget.foc.zero": { ru: "Запустить поиск", en: "Start search", zh: "开始查找" },
@@ -880,14 +881,14 @@ const translations = {
     zh: "预计轴相对起点的最大机械位移为 {degrees}°。请向两侧各预留超过 {degrees}° 的自由行程。",
   },
   "widget.foc.zero.travel.unknown": {
-    ru: "Сверьте число пар полюсов мотора. Оставьте в каждую сторону свободный ход больше 270° / число пар полюсов.",
-    en: "Check the motor pole-pair count. Allow more than 270° divided by that count as free travel in each direction.",
-    zh: "请核对电机极对数。两侧自由行程均须大于 270° 除以极对数。",
+    ru: "Сверьте число пар полюсов мотора. Оставьте в каждую сторону свободный ход больше 240° / число пар полюсов.",
+    en: "Check the motor pole-pair count. Allow more than 240° divided by that count as free travel in each direction.",
+    zh: "请核对电机极对数。两侧自由行程均须大于 240° 除以极对数。",
   },
   "widget.foc.tune.confirm": {
-    ru: "Автонастройка около секунды разгоняет вал в обе стороны и сохраняет новые коэффициенты регуляторов.\nВал должен вращаться свободно: снимите нагрузку и проверьте, что ничего не намотается и не упрётся.",
-    en: "Auto-tuning spins the shaft both ways for about a second and saves new controller gains.\nThe shaft must turn freely: remove the load and make sure nothing can wind up or hit a stop.",
-    zh: "自动整定会让轴正反转约一秒，并保存新的调节器参数。\n轴必须能自由转动：请卸下负载，并确认没有东西会缠绕或卡住。",
+    ru: "Автонастройка 6-12 с качает вал в коридоре ±18° вокруг текущего угла, снимает частотную характеристику, проверяет шаг ±10° и сохраняет коэффициенты регуляторов.\nОставьте не меньше ±20° свободного хода вокруг текущего положения и остановите внешние команды движения.",
+    en: "Auto-tuning oscillates the shaft within ±18° around the current angle for 6-12 s, measures the frequency response, verifies a ±10° step, and saves new controller gains.\nAllow at least ±20° of free travel around the current position and stop external motion commands.",
+    zh: "自动整定会在当前角度 ±18° 范围内摆动转轴 6-12 秒，测量频响、验证 ±10° 阶跃并保存新的调节器参数。\n请在当前位置两侧预留至少 ±20° 的自由行程，并停止外部运动指令。",
   },
   "widget.foc.defaults.confirm": {
     ru: "Вернуть заводские настройки мотора и регуляторов? Ноль и направление мотора сохранятся.",
@@ -895,9 +896,9 @@ const translations = {
     zh: "恢复电机和调节器的出厂设置？电机零点和方向将保留。",
   },
   "widget.foc.hint.state": {
-    ru: "**Включён** - мотор держит угол или крутится по уставкам\n**Выключен** - фазы без напряжения, вал свободен\n**Ноль известен** - найдены ноль и направление мотора\n**Выход в угол** - ось плавно едет к цели\n**Калибровка нуля** - идёт поиск нуля мотора\n**Занят процедурой** - команды движения по шине не исполняются\n**Поток уставок прервался** - уставки перестали приходить, ось держит угол",
-    en: "**On** - the motor holds an angle or follows setpoints\n**Off** - phases without voltage, the shaft is free\n**Zero known** - the motor zero and direction are found\n**Moving** - the axis smoothly goes to the target\n**Zero calibration** - the motor zero is being found\n**Busy** - motion commands from the bus are not executed\n**Setpoint stream lost** - setpoints stopped coming, the axis holds its angle",
-    zh: "**已启用** - 电机保持角度或按设定值运行\n**已停用** - 相无电压，轴自由\n**零点已知** - 已找到电机零点和方向\n**移动中** - 轴平稳移向目标\n**零点校准** - 正在寻找电机零点\n**执行程序中** - 不执行总线上的运动命令\n**设定值流中断** - 设定值不再到达，轴保持角度",
+    ru: "**Включён** - мотор держит угол или крутится по уставкам\n**Выключен** - фазы без напряжения, вал свободен\n**Ноль известен** - найдены ноль и направление мотора\n**Выход в угол** - ось плавно едет к цели\n**Калибровка нуля** - идёт поиск нуля мотора\n**Занят процедурой** - команды движения по шине не исполняются\n**Поток уставок прервался** - уставки перестали приходить, ось держит угол\n**Авария** - сработала защита привода (драйвер, питание, датчик, ток или заклинивание)",
+    en: "**On** - the motor holds an angle or follows setpoints\n**Off** - phases without voltage, the shaft is free\n**Zero known** - the motor zero and direction are found\n**Moving** - the axis smoothly goes to the target\n**Zero calibration** - the motor zero is being found\n**Busy** - motion commands from the bus are not executed\n**Setpoint stream lost** - setpoints stopped coming, the axis holds its angle\n**Fault** - drive protection tripped (driver, supply, sensor, current or stall)",
+    zh: "**已启用** - 电机保持角度或按设定值运行\n**已停用** - 相无电压，轴自由\n**零点已知** - 已找到电机零点和方向\n**移动中** - 轴平稳移向目标\n**零点校准** - 正在寻找电机零点\n**执行程序中** - 不执行总线上的运动命令\n**设定值流中断** - 设定值不再到达，轴保持角度\n**故障** - 驱动器保护触发（驱动芯片、电源、传感器、电流或堵转）",
   },
   "widget.foc.hint.enable": {
     ru: "**Включить** - мотор держит текущий угол\n**Выключить** - фазы без напряжения, вал свободен",
@@ -910,19 +911,19 @@ const translations = {
     zh: "**角度** - 轴角度，0-360°\n**速度** - 轴速度，°/s\n**Iq** - 力矩电流，A\n**Uq** - q 轴电压，V\n**更新** - 组件展开时每秒一次",
   },
   "widget.foc.hint.phaseCurrents": {
-    ru: "Токи фаз, А. Плюс — ток в мотор.",
-    en: "Phase currents, A. Positive — current into the motor.",
+    ru: "Токи фаз, А. Плюс - ток в мотор.",
+    en: "Phase currents, A. Positive - current into the motor.",
     zh: "相电流，A。正值为流入电机的电流。",
   },
   "widget.foc.hint.zero": {
-    ru: "**Поиск электрического нуля** совмещает ротор с полем, затем поворачивает поле на 90 эл. ° для определения направления датчика. После успеха сохраняет `ZEA` и `M_Dir`.\nПовторите поиск после замены мотора, энкодера или магнита. Ось должна свободно поворачиваться в обе стороны.",
-    en: "**Electrical zero search** aligns the rotor with the electrical field, then rotates the field by 90 electrical degrees to determine sensor direction. On success it saves `ZEA` and `M_Dir`.\nRepeat after replacing the motor, encoder, or magnet. The axis needs free travel in both directions.",
-    zh: "**查找电角度零点**先将转子与电场对齐，再将电场旋转 90 电角度以确定传感器方向。成功后保存 `ZEA` 和 `M_Dir`。\n更换电机、编码器或磁铁后请重新查找。轴须能向两侧自由转动。",
+    ru: "**Поиск электрического нуля** измеряет нули датчиков тока, сопротивление `M_R` и индуктивность `M_L` без движения, пересчитывает контур тока и плавно поворачивает вал на ±120 эл. °, сохраняя `ZEA` и `M_Dir`.\nПовторите после замены мотора, энкодера или магнита. Доступно и при выключенном моторе.",
+    en: "**Electrical zero search** measures current-sensor offsets, phase `M_R` and `M_L` at standstill, updates the current loop, and smoothly sweeps ±120 el. ° to save `ZEA` and `M_Dir`.\nRepeat after replacing the motor, encoder, or magnet. Also available while the motor is off.",
+    zh: "**查找电角度零点**在静止状态下测量电流传感器零偏、相电阻 `M_R` 和相电感 `M_L`，更新电流环，并平滑转动 ±120 电角度保存 `ZEA` 和 `M_Dir`。\n更换电机、编码器或磁铁后请重新执行。电机关闭时也可运行。",
   },
   "widget.foc.hint.tune": {
-    ru: "**Автонастройка** - около 1 с меряет разгон вала и считает регуляторы скорости и угла\n**Полоса** - скорость реакции регуляторов, Гц: больше - быстрее и жёстче, но ближе к раскачке",
-    en: "**Auto-tuning** - in about 1 s measures the shaft acceleration and computes the speed and angle loops\n**Bandwidth** - controller response speed, Hz: higher - faster and stiffer, but closer to oscillation",
-    zh: "**自动整定** - 约 1 秒测量轴加速度并计算速度环和角度环\n**带宽** - 调节器响应速度，Hz：越高越快越硬，但更接近振荡",
+    ru: "**Автонастройка** - 6-12 с в коридоре ±18° снимает частотную характеристику, рассчитывает `V_Kp`, `V_Ki`, `A_Kp` и проверяет их контрольным шагом ±10°\n**Полоса** - целевая скорость реакции регуляторов, 5-100 Гц: больше - жёстче и быстрее, но выше требования к механике",
+    en: "**Auto-tuning** - within ±18° for 6-12 s measures frequency response, computes `V_Kp`, `V_Ki`, `A_Kp`, and verifies them with a ±10° step\n**Bandwidth** - target controller bandwidth, 5-100 Hz: higher - stiffer and faster, but demands cleaner mechanics",
+    zh: "**自动整定** - 在 ±18° 范围内用 6-12 秒测频响，计算 `V_Kp`、`V_Ki`、`A_Kp` 并用 ±10° 阶跃验证\n**带宽** - 目标调节器带宽，5-100 Hz：越高越硬越快，但对机械刚度要求越高",
   },
   "widget.foc.hint.motor": {
     ru: "**Тип, пары полюсов, R, L, KV** - параметры мотора\n**Направление и ноль** - ставит калибровка нуля, только чтение",
@@ -945,9 +946,9 @@ const translations = {
     zh: "**速度环**按力矩模式输出电压或电流。**输出限制**取自电压或电流限制。**斜率**限制输出变化，单位为 V/s 或 A/s，0 表示关闭。",
   },
   "widget.foc.hint.angle": {
-    ru: "**Kp** преобразует ошибку угла в уставку скорости, 1/с. **Предел скорости** ограничивает эту уставку в °/с.",
-    en: "**Kp** converts angle error to a speed setpoint, in 1/s. **Speed limit** caps that setpoint in °/s.",
-    zh: "**Kp** 将角度误差转换成速度设定值，单位为 1/s。**速度限制**限制该设定值，单位为 °/s。",
+    ru: "**Kp** преобразует ошибку угла в уставку скорости, 1/с. **Предел скорости** ограничивает эту уставку в °/с. **Нарастание** ограничивает ускорение смены уставки скорости в °/с², 0 отключает ограничение.",
+    en: "**Kp** converts angle error to a speed setpoint, in 1/s. **Speed limit** caps that setpoint in °/s. **Ramp** limits the speed setpoint acceleration in °/s², 0 disables it.",
+    zh: "**Kp** 将角度误差转换成速度设定值，单位为 1/s。**速度限制**限制该设定值，单位为 °/s。**斜坡**限制速度设定值的加速度，单位为 °/s²，0 表示关闭。",
   },
   "widget.foc.hint.sensor": {
     ru: "**Чувствительность** - датчика тока, В/А\n**Нули A, B, C** - мотор меряет сам при включении, только чтение\n**Фильтры** - сглаживание скорости и тока, с",
