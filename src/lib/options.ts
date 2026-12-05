@@ -145,6 +145,7 @@ export const optionsStore = derived(T, ($T) => {
       opt("horizontal", $T("constructor.props.type.horizontal"), PROPS_ICONS.toggleHorizontal),
       opt("vertical", $T("constructor.props.type.vertical"), PROPS_ICONS.toggleVertical),
       opt("checkbox", $T("constructor.props.type.checkbox"), PROPS_ICONS.checkbox),
+      opt("power", $T("constructor.props.type.power"), PROPS_ICONS.power),
     ],
 
     INFO_SIDE_OPTIONS: [

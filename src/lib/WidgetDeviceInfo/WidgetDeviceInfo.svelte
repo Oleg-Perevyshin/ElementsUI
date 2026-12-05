@@ -52,6 +52,7 @@
     StaIP: "",
     ApIP: "",
     DevBusID: 0,
+    Mode: 1,
     SCLL: 0,
   }
   let info: IWidgetDeviceInfoConfig = $state({ ...EMPTY, ...value })
@@ -91,10 +92,15 @@
   const shown = $derived(new Set(show ?? DEVICE_INFO_DEFAULT_FIELDS))
   const idFields = $derived((["DevID", "DevBusID", "DevFW", "RunCnt"] as const).filter((field) => shown.has(field)))
   const hasReadonly = $derived(shown.has("DevSN") || idFields.length > 0 || shown.has("StaIP") || shown.has("ApIP"))
-  const hasEditable = $derived((["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "SCLL"] as const).some((field) => shown.has(field)))
+  const hasEditable = $derived((["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as const).some((field) => shown.has(field)))
   const nameMissing = $derived(shown.has("DevName") && !String(info.DevName ?? "").trim())
   /* Адрес на шине - 4 знака HEX, как в журнале терминала */
   const busId = $derived(info.DevBusID ? Number(info.DevBusID).toString(16).toUpperCase().padStart(4, "0") : "")
+  const MODES = $derived([
+    { value: 0, name: $T("widget.info.mode.off") },
+    { value: 1, name: $T("widget.info.mode.work") },
+    { value: 2, name: $T("widget.info.mode.setup") },
+  ])
   const LOG_LEVELS = [
     { value: 0, name: "OFF" },
     { value: 1, name: "ERROR" },
@@ -258,6 +264,17 @@
                     onUpdate={(input) => (info.WebPsw = onlyPswChars(input))}
                   />
                 {/if}
+              </div>
+            {/if}
+            {#if shown.has("Mode")}
+              <div use:hint={{ text: $T("widget.info.hint.mode"), enabled: $hints }}>
+                <UI.Select
+                  label={{ name: $T("widget.info.mode") }}
+                  options={MODES}
+                  value={Number(info.Mode)}
+                  disabled={readOnly}
+                  onUpdate={(mode) => (info.Mode = Number(mode))}
+                />
               </div>
             {/if}
             {#if shown.has("SCLL")}

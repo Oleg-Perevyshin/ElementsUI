@@ -550,7 +550,7 @@ export interface ISwitchProps {
   /* Только bitMode: биты (value - номер бита, name - подпись, accent - цвет) */
   options?: IOption<number>[]
   bitMode?: boolean
-  type?: "horizontal" | "vertical" | "checkbox"
+  type?: "horizontal" | "vertical" | "checkbox" | "power"
   value?: number
   onUpdate?: (value: number) => void
 }
@@ -1021,6 +1021,8 @@ export interface IWidgetIMUProps {
   keys?: Partial<Record<keyof IWidgetIMUData, string>>
   /* Предел ожидания калибровки, мс: во время неё виджет раз в секунду перечитывает настройки (onRefresh) и кончает её по ответу прошивки */
   calibrateMs?: number
+  /* Как часто перечитывать группу, пока виджет раскрыт, мс; 0 - не перечитывать */
+  refreshMs?: number
   collapsed?: boolean
   persistKey?: string
   /* Микросхема из справочника sensorChips.ts (SENSOR_CHIPS): её поля Cfg - блок «Настройки датчика»; нет - только показания и калибровка */
@@ -1046,6 +1048,8 @@ export interface IWidgetMagProps {
   keys?: Partial<Record<keyof IWidgetMagData, string>>
   /* Предел ожидания калибровки, мс: во время неё виджет раз в секунду перечитывает настройки (onRefresh) и кончает её по ответу прошивки */
   calibrateMs?: number
+  /* Как часто перечитывать группу, пока виджет раскрыт, мс; 0 - не перечитывать */
+  refreshMs?: number
   collapsed?: boolean
   persistKey?: string
   /* Микросхема из справочника sensorChips.ts (SENSOR_CHIPS): её поля Cfg - блок «Настройки датчика»; нет - только показания и калибровка */
@@ -1071,6 +1075,8 @@ export interface IWidgetEncoderProps {
   keys?: Partial<Record<keyof IWidgetEncoderData, string>>
   /* Предел ожидания калибровки, мс: во время неё виджет раз в секунду перечитывает настройки (onRefresh) и кончает её по ответу прошивки */
   calibrateMs?: number
+  /* Как часто перечитывать группу, пока виджет раскрыт, мс; 0 - не перечитывать */
+  refreshMs?: number
   collapsed?: boolean
   persistKey?: string
   /* Микросхема из справочника sensorChips.ts (SENSOR_CHIPS): её поля Cfg - блок «Настройки датчика»; нет - только показания, ноль и калибровка */
@@ -1095,13 +1101,15 @@ export interface IWidgetHomingProps {
   keys?: Partial<Record<keyof IWidgetHomingData, string>>
   /* Предел ожидания поиска, мс: во время него виджет раз в секунду перечитывает настройки (onRefresh) и кончает его по ответу прошивки */
   searchMs?: number
+  /* Как часто перечитывать группу, пока виджет раскрыт, мс; 0 - не перечитывать */
+  refreshMs?: number
   collapsed?: boolean
   persistKey?: string
   /* Домой: MotionHome {Search: 1} - поиск базы выбранным способом и выход домой; без колбэка кнопки нет */
   onSearch?: () => void
   /* Сохранить настройки (Off, Speed, Marg и ключи способа); без колбэка только просмотр */
   onSave?: (values: Partial<Record<keyof IWidgetHomingData, number>>) => void
-  /* Перечитать настройки устройства: во время поиска */
+  /* Перечитать настройки устройства: во время поиска и при раскрытии */
   onRefresh?: () => void
 }
 
@@ -1114,7 +1122,7 @@ export interface IWidgetFOCProps {
   label?: { name?: string }
   value?: Partial<IWidgetFOCData>
   keys?: Partial<Record<keyof IWidgetFOCData, string>>
-  /* Как часто перечитывать группу, пока виджет раскрыт, мс; 0 - не перечитывать */
+  /* Как часто перечитывать группу, мс (в свёрнутом виде не чаще раз в 2 с); 0 - не перечитывать */
   refreshMs?: number
   collapsed?: boolean
   persistKey?: string
@@ -1122,8 +1130,8 @@ export interface IWidgetFOCProps {
   onEnable?: (on: boolean) => void
   /* Калибровка нуля: MotionCalibrate; без колбэка кнопки нет */
   onZero?: () => void
-  /* Автонастройка на полосу hz: Run 1 и TuneHz; без колбэка кнопки нет */
-  onTune?: (hz: number) => void
+  /* Автонастройка регуляторов: Run 1; без колбэка кнопки нет */
+  onTune?: () => void
   /* Сохранить изменённые настройки; без колбэка только просмотр */
   onSave?: (values: Partial<Record<keyof IWidgetFOCData, number>>) => void
   /* Заводские настройки группы: SystemDefaultConfig; без колбэка кнопки нет */

@@ -75,6 +75,8 @@ ${formatObjectToString(switchComponent.properties as ISwitchProps)}
         bind:value={switchValue}
       />
       <Switch type="checkbox" help={{ info: "Галочка без подписи тоже с пояснением" }} bind:value={switchValue} />
+      <Switch type="power" hiddenInfo="Питание" bind:value={switchValue} />
+      <Switch type="power" label={{ captionLeft: "Выкл", captionRight: "Вкл" }} bind:value={switchValue} />
     </div>
     <div class="mt-4 flex justify-center">
       <Switch

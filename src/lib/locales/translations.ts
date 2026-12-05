@@ -236,6 +236,10 @@ const translations = {
   "widget.info.web_psw": { ru: "Пароль Web", en: "Web password", zh: "Web 密码" },
   "widget.info.bus_id": { ru: "Адрес на шине", en: "Bus address", zh: "总线地址" },
   "widget.info.bind_key": { ru: "Ключ привязки", en: "Binding key", zh: "绑定键" },
+  "widget.info.mode": { ru: "Режим работы", en: "Operating mode", zh: "工作模式" },
+  "widget.info.mode.off": { ru: "Выкл", en: "Off", zh: "关闭" },
+  "widget.info.mode.work": { ru: "Работа", en: "Work", zh: "工作" },
+  "widget.info.mode.setup": { ru: "Наладка", en: "Setup", zh: "调试" },
   "widget.info.log_level": { ru: "Уровень логов", en: "Log level", zh: "日志级别" },
   "widget.info.fields": { ru: "Поля", en: "Fields", zh: "字段" },
   "widget.info.fields.info": {
@@ -406,6 +410,11 @@ const translations = {
     ru: "Адрес модуля на шине CAN или RS485, HEX.\nМодуль считает его сам из номера чипа",
     en: "Module address on the CAN or RS485 bus, HEX.\nThe module derives it from the chip number",
     zh: "模块在 CAN 或 RS485 总线上的地址（十六进制）。\n由芯片编号自动生成",
+  },
+  "widget.info.hint.mode": {
+    ru: "**Выкл** - исполнительная часть отключена\n**Работа** - штатный режим работы\n**Наладка** - включены живые графики (CAN FD и консоль) и стендовые тесты",
+    en: "**Off** - actuator/output disabled\n**Work** - normal operating mode\n**Setup** - enables live plots (CAN FD and console) and bench tests",
+    zh: "**关闭** - 禁用执行输出\n**工作** - 正常工作模式\n**调试** - 启用实时图表（CAN FD 与控制台）及台架测试",
   },
   "widget.info.hint.log_level": {
     ru: "Какие сообщения модуль пишет в отладочную консоль:\n**OFF** - ничего\n**DEBUG** - все логи\n**TRACE** - ещё и копии всех пакетов обмена с облаком, вебом и шиной\nГрафики PLOT выводятся от уровня **INFO**",
@@ -775,6 +784,11 @@ const translations = {
     en: "Auto calibration of the chip nonlinearity, about **30 s**.\nThe device **turns the shaft itself** at a constant speed, the shaft must turn freely\nThe corrections are written to the chip memory, after success **power the module off and on**\nOn failure nothing is written, the log tells why\nAfterwards the sensor returns to **measuring**",
     zh: "芯片非线性自动校准，约 **30 秒**。\n设备以恒定速度**自行转动轴**，轴必须能自由转动\n修正值写入芯片存储器，成功后请**将模块断电再上电**\n失败时不写入，日志中会说明原因\n之后传感器恢复**测量中**",
   },
+  "widget.enc.hint.headerAngle": {
+    ru: "Текущий угол энкодера от нуля, 0-360°",
+    en: "Current encoder angle from zero, 0-360°",
+    zh: "编码器相对零点的当前角度，0-360°",
+  },
   "widget.enc.hint.readout": {
     ru: "**Угол** - угол вала от нуля, 0-360°\n**Скорость** - об/мин, знак по направлению вращения\n**Ноль** - положение нуля, °",
     en: "**Angle** - shaft angle from zero, 0-360°\n**Speed** - rpm, the sign follows the rotation direction\n**Zero** - zero position, °",
@@ -1054,6 +1068,11 @@ const translations = {
   "widget.home.unit.deg": { ru: "°", en: "°", zh: "°" },
   "widget.home.unit.dps": { ru: "°/с", en: "°/s", zh: "°/s" },
   "widget.home.unit.pct": { ru: "%", en: "%", zh: "%" },
+  "widget.home.hint.headerPos": {
+    ru: "Текущее положение относительно домашней (нулевой) позиции после базирования",
+    en: "Current position relative to the homed zero position",
+    zh: "相对回零后基准零点的当前位置",
+  },
   "widget.home.hint.state": {
     ru: "**Способ** - как ищется база, выбирает прошивка устройства\n**Не искали** - поиска не было после включения\n**Идёт поиск** - ось ищет края и выходит домой\n**База найдена** - края сохранены, вал был дома при завершении поиска\n**Отказ** - поиск не удался, причина под строкой",
     en: "**Method** - how the home is searched, chosen by the device firmware\n**Not searched** - no search since power-up\n**Searching** - the axis looks for the ends and goes home\n**Home found** - the ends were saved and the shaft reached home at the end of the search\n**Failed** - the search failed, the reason is below",

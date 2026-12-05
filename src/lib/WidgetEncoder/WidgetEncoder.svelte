@@ -25,6 +25,7 @@
     value = {},
     chip,
     calibrateMs = 60000,
+    refreshMs = 1000,
     collapsed = $bindable(false),
     persistKey,
     onSaveCfg,
@@ -61,7 +62,17 @@
   let zeroTimer: ReturnType<typeof setTimeout> | undefined
   onDestroy(() => clearTimeout(zeroTimer))
 
+  /* Медленная телеметрия: в свёрнутом виде реже (не чаще 2 с), чтобы текущий угол в шапке оставался живым */
+  $effect(() => {
+    if (!refreshMs || !onRefresh || calibrating || zeroing) return
+    const period = collapsed ? Math.max(refreshMs, 2000) : refreshMs
+    const timer = setInterval(() => onRefresh?.(), period)
+    return () => clearInterval(timer)
+  })
+
   const finite = (v: unknown) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? undefined : Number(v))
+  const angle = $derived(finite(value.A))
+  const headerAngle = $derived(angle === undefined ? "-" : `${angle.toFixed(2)}°`)
   const rpm = $derived(finite(value.Vel) === undefined ? undefined : (finite(value.Vel)! * 60) / (2 * Math.PI))
   const zeroDeg = $derived(cfg === undefined ? undefined : (bitFieldGet(cfg, ZERO_START, ZERO_END) * 360) / 4096)
 
@@ -97,7 +108,16 @@
   class={twMerge("@container relative flex w-full flex-col gap-4 rounded-2xl border border-(--hairline-color) bg-(--container-color) p-4", wrapperClass)}
   style={rootStyle}
 >
-  <WidgetHeader icon={EncoderIcon} label={label?.name || $T("widget.enc.title")} bind:collapsed {hints} />
+  <WidgetHeader icon={EncoderIcon} label={label?.name || $T("widget.enc.title")} bind:collapsed {hints}>
+    {#snippet right()}
+      <span
+        class="min-w-[4.75rem] text-right font-mono text-[13px] font-semibold whitespace-nowrap text-(--muted-color) tabular-nums"
+        use:hint={{ text: $T("widget.enc.hint.headerAngle"), enabled: $hints }}
+      >
+        {headerAngle}
+      </span>
+    {/snippet}
+  </WidgetHeader>
 
   {#if !collapsed}
     <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>

@@ -24,6 +24,10 @@
     layoutFlow,
     layoutColumns,
     flowMinWidth,
+    packFlowRows,
+    flowRowTracks,
+    isCardType,
+    isCompactGroup,
     type FlowNode,
     type DeviceLink,
     type DevicePacket,
@@ -246,79 +250,155 @@
   }
 
   /* ********************************************************** */
-  /* Уже NARROW_MAX_PX (телефон, узкая панель) - раскладка по группам автора (layoutFlow в gui.ts), иначе его сетка */
-  const NARROW_MAX_PX = 640
+  /* Единая адаптивная раскладка (пояса и независимые колонки из layoutFlow) для всех ширин; жёсткая 2D-сетка остаётся только для Accordion с фоновой картинкой */
+  const FLOW_GAP = 8
   let width = $state(0)
 
-  /* Раскрытие аккордеонов по id: смена раскладки (ширина около NARROW_MAX_PX, полоса прокрутки появилась от раскрытия) пересоздаёт их, без этой памяти раздел закрывался сразу после открытия */
+  /* Раскрытие аккордеонов по id: сохраняем состояние при перестроении колонок во время ресайза */
   const opened = $state<Record<string, boolean>>({})
-  const narrow = $derived(width > 0 && width < NARROW_MAX_PX)
 
-  /* Группа из мелких блоков (канал, мотор) - в рамке; виджеты и графики - уже карточки */
-  const framed = (node: FlowNode) => node.kind !== "leaf" && Number.isFinite(flowMinWidth(node))
+  /* Уникальный стабильный ключ узла FlowNode по первому листу - чтобы Svelte сохранял DOM и состояние виджетов при изменении ширины */
+  const flowKey = (node: FlowNode): string => (node.kind === "leaf" ? node.component.id : `${node.kind}:${node.items[0] ? flowKey(node.items[0]) : ""}`)
 
-  const cellStyle = (component: UIComponent, fixedHeight: boolean) => {
-    /* Телефон: место задаёт раскладка, высота по содержимому; графику и видео - высота из конструктора, не больше 20rem */
-    if (narrow) {
-      const fixed = component.type === "Graph" || component.type === "PeriodChart" || component.type === "VideoViewer"
-      return fixed ? `height: min(${component.position.height * GUI_GRID.cellHeight}rem, 20rem);` : ""
+  /* Оценка ширины и выравнивания частичного пояса внутри родительского диапазона колонок (например форма 6/23 или кнопка по центру) */
+  const bandBox = (node: FlowNode, parentStart: number, parentEnd: number, availWidth: number): { style: string; width: number } => {
+    const total = Math.max(1, parentEnd - parentStart)
+    const span = Math.max(1, node.colEnd - node.colStart)
+    if (availWidth <= 0 || span / total >= 0.85) return { style: "", width: availWidth }
+    const minW = flowMinWidth(node)
+    const targetW = Math.min(availWidth, Math.max(minW, (span / total) * availWidth))
+    /* Если блок и так занимает почти всю доступную ширину - растягиваем на 100%, без неловкого зазора сбоку */
+    if (targetW >= availWidth * 0.78) return { style: "", width: availWidth }
+    const leftEmpty = Math.max(0, node.colStart - parentStart)
+    const rightEmpty = Math.max(0, parentEnd - node.colEnd)
+    const rounded = Math.round(targetW)
+    let align = ""
+    if (Math.abs(leftEmpty - rightEmpty) <= 1) align = "margin-inline: auto;"
+    else if (leftEmpty > rightEmpty && rightEmpty <= 1) align = "margin-left: auto;"
+    else if (leftEmpty >= 2) {
+      const offset = Math.round((leftEmpty / total) * availWidth)
+      align = `margin-left: min(${offset}px, calc(100% - ${rounded}px));`
     }
-    const area = `grid-area: ${component.position.row} / ${component.position.col} / span ${spanRows(component)} / span ${component.position.width};`
-    const auto = component.type === "Accordion" || isWidgetType(component.type)
+    return { style: `width: ${rounded}px; max-width: 100%; ${align}`, width: rounded }
+  }
+
+  /* Приблизительная ширина колонки внутри ряда для вложенного адаптивного переноса */
+  const childWidth = (row: FlowNode[], item: FlowNode, availWidth: number, uniformCols: number): number => {
+    if (availWidth <= 0) return 0
+    const cols = uniformCols > 0 ? uniformCols : row.length
+    const inner = Math.max(0, availWidth - (cols - 1) * FLOW_GAP)
+    if (uniformCols > 0) return inner / uniformCols
+    if (row.length <= 1) return availWidth
+    const sumSpan = row.reduce((sum, n) => sum + Math.max(1, n.colEnd - n.colStart), 0)
+    const span = Math.max(1, item.colEnd - item.colStart)
+    return Math.min(inner, Math.max(flowMinWidth(item), (inner * span) / sumSpan))
+  }
+
+  /* Все элементы ряда - одиночные примитивы (например Input + Button): тянем по высоте, чтобы Button встала вровень с полем */
+  const stretchRow = (row: FlowNode[]) => row.every((n) => n.kind === "leaf" && !isCardType(n.component.type))
+
+  const cellStyle = (component: UIComponent, fixedHeight: boolean, availWidth: number) => {
     const height = `${component.position.height * GUI_GRID.cellHeight}rem`
-    if (fixedHeight) return `${area} height: ${auto ? "auto" : height} !important; min-height: ${GUI_GRID.cellHeight}rem;`
-    return component.type === "VideoViewer" || component.type === "Divider" ? `${area} height: ${height};` : area
+    if (fixedHeight) {
+      const area = `grid-area: ${component.position.row} / ${component.position.col} / span ${spanRows(component)} / span ${component.position.width};`
+      const auto = component.type === "Accordion" || isWidgetType(component.type)
+      return `${area} height: ${auto ? "auto" : height} !important; min-height: ${GUI_GRID.cellHeight}rem;`
+    }
+    if (component.type === "VideoViewer") {
+      const maxRem = availWidth > 0 && availWidth < 640 ? 20 : component.position.height * GUI_GRID.cellHeight
+      return `height: min(${height}, ${maxRem}rem);`
+    }
+    if (component.type === "Divider") {
+      const vertical = (component.properties as { orientation?: string }).orientation === "vertical"
+      return vertical ? `height: ${height};` : "height: 1.5rem;"
+    }
+    return ""
   }
 
   const persist = (component: UIComponent) => (persistKey ? `${persistKey}|${component.id}` : undefined)
   const writable = (component: UIComponent) => !viewer && COMPONENT_META[component.type].io !== "none"
 </script>
 
-<div bind:clientWidth={width}>
-  {@render Layout((tree.get("") ?? []).filter(visible), GUI_GRID.columns, false)}
+<div class="w-full min-w-0" bind:clientWidth={width}>
+  {@render Layout((tree.get("") ?? []).filter(visible), GUI_GRID.columns, false, width)}
 </div>
 
-<!-- Блоки одного контейнера: на телефоне раскладка по группам, на компьютере сетка автора -->
-{#snippet Layout(list: UIComponent[], total: number, fixedHeight: boolean)}
-  {#if narrow}
-    {@render Flow(layoutFlow(list))}
-  {:else}
-    <div class="grid gap-2" style="grid-template-columns: {layoutColumns(list, total)}">
-      {#each list as component (component.id)}
-        {@render Cell(component, fixedHeight)}
-      {/each}
-    </div>
-  {/if}
-{/snippet}
-
-{#snippet Flow(node: FlowNode)}
-  {#if node.kind === "leaf"}
-    {@render Cell(node.component, false)}
-  {:else if node.kind === "stack"}
-    <div class="flex min-w-0 flex-col gap-2">
-      {#each node.items as item, index (index)}
-        {@render Flow(item)}
-      {/each}
-    </div>
-  {:else}
-    {@const widths = node.items.map(flowMinWidth)}
-    {@const same = node.kind === "groups" && widths.every((w) => w === widths[0] && Number.isFinite(w))}
-    {#if same}
-      <!-- Одинаковые группы (каналы) - сеткой, сколько поместится -->
-      <div class="grid gap-2" style="grid-template-columns: repeat(auto-fill, minmax(min({widths[0] + 18}px, 100%), 1fr))">
-        {#each node.items as item, index (index)}
-          <div class="min-w-0 {framed(item) ? 'rounded-xl border border-(--hairline-color) p-2' : ''}">{@render Flow(item)}</div>
+<!-- Блоки одного контейнера: единая раскладка поясами и независимыми колонками; 2D-сетка - только для Accordion с фоновой картинкой -->
+{#snippet Layout(list: UIComponent[], total: number, fixedHeight: boolean, availWidth: number)}
+  {#if list.length > 0}
+    {#if fixedHeight}
+      <div class="grid gap-2" style="grid-template-columns: {layoutColumns(list, total)}">
+        {#each list as component (component.id)}
+          {@render Cell(component, true, availWidth)}
         {/each}
       </div>
     {:else}
-      <div class="flex flex-wrap gap-2">
-        {#each node.items as item, index (index)}
-          {@const framedGroup = node.kind === "groups" && framed(item)}
-          <div
-            class="min-w-0 {framedGroup ? 'rounded-xl border border-(--hairline-color) p-2' : ''}"
-            style="flex: 1 1 {Number.isFinite(widths[index]) ? `${widths[index] + (framedGroup ? 18 : 0)}px` : '100%'}"
-          >
-            {@render Flow(item)}
+      {@const root = layoutFlow(list)}
+      {@const endCol = Math.max(total + 1, root.colEnd)}
+      {@render Flow(root, availWidth, 1, endCol, true)}
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet Flow(node: FlowNode, availWidth: number, parentStart: number, parentEnd: number, isRoot = false)}
+  {#if node.kind === "leaf"}
+    {@const box = isRoot ? bandBox(node, parentStart, parentEnd, availWidth) : { style: "", width: availWidth }}
+    {#if box.style}
+      <div class="min-w-0" style={box.style}>
+        {@render Cell(node.component, false, box.width)}
+      </div>
+    {:else}
+      {@render Cell(node.component, false, availWidth)}
+    {/if}
+  {:else if node.kind === "stack"}
+    <div class="flex min-w-0 flex-col gap-2">
+      {#each node.items as item (flowKey(item))}
+        {@const box = bandBox(item, parentStart, parentEnd, availWidth)}
+        {#if box.style}
+          <div class="min-w-0" style={box.style}>
+            {@render Flow(item, box.width, item.colStart, item.colEnd)}
+          </div>
+        {:else}
+          {@render Flow(item, availWidth, item.colStart, item.colEnd)}
+        {/if}
+      {/each}
+    </div>
+  {:else}
+    {@const packed = packFlowRows(node.items, availWidth, FLOW_GAP, node.kind === "groups")}
+    {@const wrapped = packed.rows.length > 1}
+    {#if packed.uniformCols > 0}
+      <!-- Однотипные группы (каналы) при сужении - ровная сетка без растянутого сироты -->
+      <div class="grid items-start gap-2" style="grid-template-columns: repeat({packed.uniformCols}, minmax(0, 1fr))">
+        {#each node.items as item (flowKey(item))}
+          {@const cw = childWidth(node.items, item, availWidth, packed.uniformCols)}
+          <div class="min-w-0 {wrapped && isCompactGroup(item) ? 'rounded-xl border border-(--hairline-color) p-2' : ''}">
+            {@render Flow(item, cw, item.colStart, item.colEnd)}
+          </div>
+        {/each}
+      </div>
+    {:else if packed.rows.length === 1}
+      {@const row = packed.rows[0]}
+      {@const stretch = stretchRow(row)}
+      <div class="grid gap-2 {stretch ? 'items-stretch' : 'items-start'}" style="grid-template-columns: {flowRowTracks(row, availWidth, FLOW_GAP)}">
+        {#each row as item (flowKey(item))}
+          {@const cw = childWidth(row, item, availWidth, 0)}
+          <div class="min-w-0 {stretch ? 'flex flex-col' : ''}">
+            {@render Flow(item, cw, item.colStart, item.colEnd)}
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="flex min-w-0 flex-col gap-2">
+        {#each packed.rows as row, rowIndex (rowIndex)}
+          {@const stretch = stretchRow(row)}
+          <div class="grid gap-2 {stretch ? 'items-stretch' : 'items-start'}" style="grid-template-columns: {flowRowTracks(row, availWidth, FLOW_GAP)}">
+            {#each row as item (flowKey(item))}
+              {@const cw = childWidth(row, item, availWidth, 0)}
+              {@const framedGroup = node.kind === "groups" && isCompactGroup(item)}
+              <div class="min-w-0 {stretch ? 'flex flex-col' : ''} {framedGroup ? 'rounded-xl border border-(--hairline-color) p-2' : ''}">
+                {@render Flow(item, cw, item.colStart, item.colEnd)}
+              </div>
+            {/each}
           </div>
         {/each}
       </div>
@@ -326,14 +406,16 @@
   {/if}
 {/snippet}
 
-{#snippet Cell(component: UIComponent, fixedHeight: boolean)}
+{#snippet Cell(component: UIComponent, fixedHeight: boolean, availWidth: number)}
   {#if visible(component)}
     {@const id = component.properties.id ?? ""}
     {@const locked = !writable(component)}
     <!-- Кнопка прижата к низу ячейки - вровень с полями, у которых подпись сверху -->
     <div
-      class={component.type === "Accordion" ? "" : `flex flex-col ${component.type === "Button" ? "justify-end" : "justify-start"}`}
-      style={cellStyle(component, fixedHeight)}
+      class={component.type === "Accordion"
+        ? "min-w-0"
+        : `flex min-w-0 flex-col ${component.type === "Button" ? "h-full flex-1 justify-end" : "justify-start"}`}
+      style={cellStyle(component, fixedHeight, availWidth)}
     >
       {#if render?.[component.type]}
         {@render render[component.type]?.(component)}
@@ -343,17 +425,22 @@
           {...component.properties}
           bind:isOpen={() => opened[component.id] ?? !!component.properties.isOpen, (open: boolean) => (opened[component.id] = open)}
         >
-          <!-- Своя сетка содержимого во всю ширину аккордеона: колонок не меньше, чем у самого дальнего блока -->
+          <!-- Своя раскладка содержимого во всю ширину аккордеона: колонок не меньше, чем у самого дальнего блока -->
           <div class="min-w-0" style="grid-column: 1 / -1; grid-row: 1 / -1">
-            {@render Layout(childrenOf(component).filter(visible), component.properties.size?.width ?? 1, !!component.properties.image)}
+            {@render Layout(
+              childrenOf(component).filter(visible),
+              component.properties.size?.width ?? 1,
+              !!component.properties.image,
+              Math.max(0, availWidth - 32),
+            )}
           </div>
         </Accordion>
       {:else if component.type === "Tabs" && views.Tabs}
         {@const Tabs = views.Tabs}
-        <!-- Содержимое вкладки - через Layout, как у Accordion: на телефоне раскладка по группам, а не одна колонка сетки size.width -->
+        <!-- Содержимое вкладки - через Layout, как у Accordion -->
         <Tabs {...component.properties} apiArray={childrenOf(component)}>
           {#snippet Content(list: UIComponent[])}
-            {@render Layout(list.filter(visible), component.properties.size?.width ?? 1, false)}
+            {@render Layout(list.filter(visible), component.properties.size?.width ?? 1, false, Math.max(0, availWidth - 24))}
           {/snippet}
         </Tabs>
       {:else if component.type === "Button" && views.Button}
@@ -365,10 +452,12 @@
         />
       {:else if component.type === "Input" && views.Input}
         {@const Input = views.Input}
+        {@const rawInput = readBits(component, link.get(id))}
         <Input
           {...component.properties}
           readonly={locked || component.properties.readonly}
-          value={(readBits(component, link.get(id)) as string | number | undefined) ?? component.properties.value}
+          value={((component.properties.type === "number" && typeof rawInput === "boolean" ? (rawInput ? 1 : 0) : rawInput) as string | number | undefined) ??
+            component.properties.value}
           onUpdate={(value) => change(component, value)}
         />
       {:else if component.type === "Select" && views.Select}
@@ -624,7 +713,7 @@
           persistKey={persist(component)}
           onEnable={locked ? undefined : (on: boolean) => send("SET", "MotionEnable", { On: on ? 1 : 0 })}
           onZero={locked ? undefined : () => send("SET", "MotionCalibrate", {})}
-          onTune={locked ? undefined : (hz: number) => saveFields(prefix, ["TuneHz", "Run"], { TuneHz: hz, Run: 1 }, props.keys)}
+          onTune={locked ? undefined : () => saveFields(prefix, ["Run"], { Run: 1 }, props.keys)}
           onSave={locked ? undefined : (values) => saveFields(prefix, Object.keys(values) as (keyof typeof values)[], values, props.keys)}
           onDefaults={locked ? undefined : () => send("SET", "SystemDefaultConfig", { CfgGroup: prefix })}
           onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: prefix })}

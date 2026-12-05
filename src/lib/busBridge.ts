@@ -175,13 +175,20 @@ export const createBusBridge = (channel: BusChannel, options: BusBridgeOptions) 
     const ModSN = snOf(packet.srcId)
     if (DATA_ARGUMENTS.has(packet.argument) && packet.header !== "ER!") mergeDevicePayload(values, `${ModSN}|`, packet.argument, packet.payload)
 
-    /* Своё сообщение: тот же отправитель и аргумент, пришло только что */
+    /* Своё сообщение: DebugLog консоли или {Message, Args?} в ответе ER! с шины CAN/RS485 */
     let message: string | undefined
     const waiting = pending.get(packet.srcId)
     if (waiting && Date.now() - waiting.ts < MESSAGE_WINDOW_MS && splitHar(waiting.har).argument === packet.code) {
       pending.delete(packet.srcId)
       message = waiting.text
       onMessage?.(waiting.text, waiting.level, moduleOf(ModSN))
+    } else if (packet.header === "ER!" && isRecord(packet.payload) && typeof packet.payload.Message === "number") {
+      const args = Array.isArray(packet.payload.Args) ? packet.payload.Args.map(String) : []
+      const shown = formatDeviceMessage(packet.payload.Message, args, language())
+      if (shown) {
+        message = shown.text
+        onMessage?.(shown.text, shown.level, moduleOf(ModSN))
+      }
     }
     for (const handler of handlers) handler(packet, ModSN, message)
   })

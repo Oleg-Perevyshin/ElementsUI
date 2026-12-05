@@ -52,3 +52,34 @@ test("Шина: модули по ModuleInfo, по адресу, повтор н
   assert.equal(bridge.modules().length, 2)
   bridge.dispose()
 })
+
+test("Шина: ответ ER! с {Message, Args} зовёт onMessage и попадает в waitFor.message", async () => {
+  const { channel, receive } = fakeChannel()
+  const messages = []
+  const bridge = createBusBridge(channel, {
+    values: new Map(),
+    discover: true,
+    language: () => "ru",
+    onMessage: (text, level, module) => messages.push({ text, level, mod: module?.ModSN }),
+  })
+  receive({
+    srcId: 0xf63f,
+    argument: "ModuleInfo",
+    payload: { ModSN: "00.00.491-03_A:F63F", ModName: "GMBL-Yaw", VerFW: 1 },
+  })
+  const pending = bridge.link("00.00.491-03_A:F63F").waitFor(111, () => true, 1000)
+  receive({
+    srcId: 0xf63f,
+    code: 111,
+    header: "ER!",
+    argument: "MotionEnable",
+    payload: { Message: 3 },
+  })
+  const reply = await pending
+  assert.equal(reply?.ok, false)
+  assert.ok(reply?.message && reply.message.length > 0)
+  assert.equal(messages.length, 1)
+  assert.equal(messages[0].text, reply?.message)
+  assert.equal(messages[0].mod, "00.00.491-03_A:F63F")
+  bridge.dispose()
+})

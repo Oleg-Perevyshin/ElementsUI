@@ -446,15 +446,8 @@
     <WidgetHeader icon={MapIcon} label={label?.name || $T("widget.map.title")} bind:collapsed {hints}>
       {#snippet right(narrow: boolean)}
         <div class="flex items-center gap-3">
-          <Button
-            wrapperClass="w-auto"
-            componentClass={narrow ? "p-1.5" : "px-3"}
-            content={{ icon: FitIcon, name: narrow ? undefined : $T("widget.map.fitAll"), info: { text: $T("widget.map.fitAllHint"), side: "bottom" } }}
-            disabled={collapsed || visibleBoards.length === 0}
-            onClick={fitAllBoards}
-          />
           <span
-            class="text-[12px] font-semibold tabular-nums {freshCount === 0
+            class="min-w-[3rem] text-right text-[12px] font-semibold whitespace-nowrap tabular-nums {freshCount === 0
               ? 'text-(--red-text)'
               : freshCount < groupList.length
                 ? 'text-(--muted-color)'
@@ -463,6 +456,13 @@
           >
             {freshCount} / {groupList.length}
           </span>
+          <Button
+            wrapperClass="w-auto shrink-0"
+            componentClass={narrow ? "p-1.5" : "px-3"}
+            content={{ icon: FitIcon, name: narrow ? undefined : $T("widget.map.fitAll"), info: { text: $T("widget.map.fitAllHint"), side: "bottom" } }}
+            disabled={collapsed || visibleBoards.length === 0}
+            onClick={fitAllBoards}
+          />
         </div>
       {/snippet}
     </WidgetHeader>

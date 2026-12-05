@@ -34,11 +34,12 @@
   let activePage = $derived(page.url.pathname.split("/").filter(Boolean)[2] ?? "")
 
   const T = UI.T
-  /* Разделы о библиотеке целиком: протоколы, словари, GUI устройства, окна и уведомления */
+  /* Разделы о библиотеке целиком: протоколы, словари, GUI устройства, песочница GUI, окна и уведомления */
   const guideItems = $derived([
     { page: "protocols", name: $T("library.protocols") },
     { page: "dictionaries", name: $T("library.dictionaries") },
     { page: "gui", name: $T("library.gui") },
+    { page: "sandbox", name: $T("library.sandbox") },
     { page: "misc", name: $T("library.misc") },
   ])
 
@@ -213,7 +214,7 @@
       {/each}
     </nav>
     <!-- Панель контента -->
-    <div class="m-1 flex-1 overflow-y-auto rounded-2xl border border-(--hairline-color) bg-(--back-color) p-4">
+    <div class="m-1 min-w-0 flex-1 overflow-y-auto rounded-2xl border border-(--hairline-color) bg-(--back-color) p-4">
       {@render children()}
     </div>
   </div>

@@ -10,6 +10,7 @@
   import SensorReadout from "../SensorReadout.svelte"
   import SectionHead from "../SectionHead.svelte"
   import FOCIcon from "./FOCIcon.svelte"
+  import TuneIcon from "./TuneIcon.svelte"
   import { hint, hintsSetting } from "../hints"
   import { accentStyle } from "../accent"
   import { readPersistedCollapsed, writePersistedCollapsed } from "../widgetCollapse"
@@ -41,8 +42,9 @@
   $effect(() => writePersistedCollapsed(persistKey, collapsed, guiCollapsed))
 
   $effect(() => {
-    if (collapsed || !refreshMs || !onRefresh) return
-    const timer = setInterval(() => onRefresh?.(), refreshMs)
+    if (!refreshMs || !onRefresh) return
+    const period = collapsed ? Math.max(refreshMs, 2000) : refreshMs
+    const timer = setInterval(() => onRefresh?.(), period)
     return () => clearInterval(timer)
   })
 
@@ -74,7 +76,7 @@
     { key: "M_PP", step: 1 },
     { key: "M_R", unit: "ohm", step: 0.01 },
     { key: "M_L", unit: "h", step: 0.0001 },
-    { key: "M_KV", unit: "kv", step: 1 },
+    { key: "M_KV", unit: "kv", step: 1, torqueModes: [0, 1] },
     { key: "M_Dir", readonly: true },
   ]
 
@@ -90,16 +92,11 @@
   const currentFields: Field[] = [
     { key: "C_Kp", step: 0.001, torqueModes: [2, 3] },
     { key: "C_Ki", step: 0.001, torqueModes: [2, 3] },
-    { key: "C_Kd", step: 0.001, torqueModes: [2, 3] },
-    { key: "C_Lim", unit: "volt", readonly: true },
-    { key: "C_Ramp", unit: "vps", step: 0.001, torqueModes: [2, 3] },
   ]
 
   const velocityFields: Field[] = [
     { key: "V_Kp", step: 0.0001 },
     { key: "V_Ki", step: 0.0001 },
-    { key: "V_Kd", step: 0.0001 },
-    { key: "V_Lim", readonly: true },
     { key: "V_Ramp", step: 0.0001 },
   ]
 
@@ -175,8 +172,6 @@
     edits = {}
   }
 
-  let tuneHz = $state<number | undefined>(undefined)
-  const tuneShown = $derived(tuneHz ?? read("TuneHz") ?? 35)
   let tuneWait = $state(false)
   let tuneSeen = false
   let tuneTimer: ReturnType<typeof setTimeout> | undefined
@@ -199,7 +194,7 @@
   })
   const tune = () => {
     if (!onTune) return
-    onTune(tuneShown)
+    onTune()
     tuneWait = true
     tuneSeen = false
     clearTimeout(tuneTimer)
@@ -303,15 +298,31 @@
   style={rootStyle}
 >
   <WidgetHeader icon={FOCIcon} label={label?.name || $T("widget.foc.title")} bind:collapsed {hints}>
-    {#snippet right(narrow)}
-      <!-- Свич состояния и чипы флагов живут в шапке: видны и в свёрнутом виджете; цвет свича - мастер-цвет компонента (пропс accent) -->
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <div class="flex flex-wrap items-center gap-1.5 text-[12px]" use:hint={{ text: $T("widget.foc.hint.state"), enabled: $hints }}>
+    {#snippet right(narrow: boolean)}
+      <!-- Кнопка автонастройки слева, затем кнопка питания (Switch type="power"): на узкой шапке обе сжимаются до значков 32×32, как «Перезагрузить» в Об устройстве -->
+      <div class="flex items-center justify-end gap-2">
+        {#if onTune}
+          <div use:hint={{ text: $T("widget.foc.hint.tune"), enabled: $hints }}>
+            <UI.Button
+              wrapperClass="w-auto shrink-0"
+              componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
+              variant="primary"
+              content={narrow ? { icon: TuneIcon, info: { text: $T("widget.foc.tune"), side: "left" } } : { icon: TuneIcon, name: $T("widget.foc.tune") }}
+              disabled={!enabled || busy || tuneWait || fault}
+              confirm={$T("widget.foc.tune.confirm")}
+              onClick={tune}
+            />
+          </div>
+        {/if}
+        <div class="flex shrink-0 items-center text-[12px]" use:hint={{ text: $T("widget.foc.hint.state"), enabled: $hints }}>
           {#if onEnable}
-            <!-- Одна подпись положения «Включить», а не заголовок: шапка остаётся низкой; клик по подписи тоже переключает -->
+            {@const offLabel = $T("widget.foc.off").replace(/^./, (c) => c.toUpperCase())}
+            {@const onLabel = $T("widget.foc.on").replace(/^./, (c) => c.toUpperCase())}
             <UI.Switch
-              wrapperClass="w-fit shrink-0"
-              label={{ captionRight: $T("widget.foc.enable") }}
+              type="power"
+              wrapperClass="w-auto shrink-0"
+              label={narrow ? {} : { captionLeft: offLabel, captionRight: onLabel }}
+              hiddenInfo={narrow ? (enabled ? onLabel : offLabel) : ""}
               value={enabled ? 1 : 0}
               disabled={flags === undefined || (busy && !enabled)}
               onUpdate={(v) => onEnable(!!v)}
@@ -324,42 +335,24 @@
               {/if}
             </span>
           {/if}
-          {#each chips as chip (chip.key)}
-            <span class="rounded-full border border-(--hairline-color) px-2 py-0.5 whitespace-nowrap" style="color: {chip.color}">
-              {$T(`widget.foc.flag.${chip.key}`)}
-            </span>
-          {/each}
         </div>
       </div>
     {/snippet}
   </WidgetHeader>
 
+  {#if chips.length}
+    <!-- Чипы состояния отдельной строкой под шапкой: видны и в свёрнутом виде, не двигают кнопки и свич -->
+    <div class="flex flex-wrap items-center gap-1.5 text-[12px]" use:hint={{ text: $T("widget.foc.hint.state"), enabled: $hints }}>
+      {#each chips as chip (chip.key)}
+        <span class="rounded-full border border-(--hairline-color) px-2 py-0.5 whitespace-nowrap" style="color: {chip.color}">
+          {$T(`widget.foc.flag.${chip.key}`)}
+        </span>
+      {/each}
+    </div>
+  {/if}
+
   {#if !collapsed}
     <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
-      {#if onTune}
-        {@const tuneLabel = `${$T("widget.foc.field.TuneHz")}, ${$T("widget.foc.unit.hz")}`}
-        <!-- Подпись полосы в строку с полем: вся строка одной высоты, центры совпадают -->
-        <div class="flex flex-wrap items-center gap-2" use:hint={{ text: $T("widget.foc.hint.tune"), enabled: $hints }}>
-          <span class="text-[12px] font-semibold whitespace-nowrap text-(--muted-color)">{tuneLabel}</span>
-          <UI.Input
-            wrapperClass="w-24"
-            type="number"
-            value={tuneShown}
-            number={{ minNum: 5, maxNum: 100, step: 1 }}
-            disabled={busy || tuneWait || fault}
-            onUpdate={(v) => (tuneHz = Number(v))}
-          />
-          <UI.Button
-            wrapperClass="w-40"
-            variant="primary"
-            content={{ name: $T("widget.foc.tune") }}
-            disabled={!enabled || busy || tuneWait || fault}
-            confirm={$T("widget.foc.tune.confirm")}
-            onClick={tune}
-          />
-        </div>
-      {/if}
-
       <div class="grid grid-cols-2 gap-1.5 @[340px]:grid-cols-4" use:hint={{ text: $T("widget.foc.hint.readout"), enabled: $hints }}>
         <SensorReadout label={$T("widget.foc.angle")} value={value.Ang} digits={1} unit="°" />
         <SensorReadout label={$T("widget.foc.speed")} value={value.Vel} digits={0} unit={$T("widget.foc.unit.dps")} />

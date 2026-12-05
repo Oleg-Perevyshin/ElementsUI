@@ -5,6 +5,7 @@
   import type { ISwitchProps } from "../types"
   import Tooltip from "../Tooltip.svelte"
   import InfoHint from "../InfoHint.svelte"
+  import PowerIcon from "../libIcons/PowerIcon.svelte"
   import { isHoverPointer } from "../popup"
 
   let {
@@ -78,7 +79,57 @@
   />
 {/snippet}
 
-{#if type !== "checkbox"}
+{#if type === "power"}
+  <!-- Компактная кнопка питания (палочка в круге ⏻): h-8 как у остальных кнопок шапки; captionLeft - текст для выкл, captionRight - для вкл (ширина фиксируется по длинному); без подписей - квадратная 32×32 -->
+  <div
+    class={twMerge("relative flex flex-col items-center justify-center gap-1.5", bitMode || label.name ? "w-full" : "w-auto", wrapperClass)}
+    style={accentStyle(accent)}
+  >
+    {#if label.name || help?.info}
+      <h5 class={twMerge("flex w-full items-center justify-center gap-1 text-center text-[12px] font-semibold text-(--muted-color)", label.class)}>
+        {label.name}{#if help?.info}<InfoHint text={help.info} />{/if}
+      </h5>
+    {/if}
+    <div class="relative flex flex-wrap items-center justify-center gap-2">
+      {#each bits as option, index (index)}
+        {@const on = isOn(option.value)}
+        {@const offText = bitMode ? (option.name ?? "") : label.captionLeft || label.captionRight || ""}
+        {@const onText = bitMode ? (option.name ?? "") : label.captionRight || label.captionLeft || ""}
+        {@const hasText = !!(offText || onText)}
+        <button
+          id={index === 0 ? uid : undefined}
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={(on ? onText : offText) || label.name || hiddenInfo || undefined}
+          disabled={option.disabled}
+          style={accentStyle(option.accent)}
+          class="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-text)
+            {hasText ? 'px-3' : 'w-8 p-0'}
+            {on
+            ? 'border-(--accent-color) bg-(--accent-color) text-(--on-accent)'
+            : 'border-(--border-color) bg-(--field-color) text-(--muted-color) hover:border-(--border-strong) hover:text-(--font-color)'}
+            {option.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'}"
+          onclick={() => toggle(index)}
+          onpointerenter={(event) => (showInfo = !!hiddenInfo && isHoverPointer(event))}
+          onpointerleave={() => (showInfo = false)}
+        >
+          <span class="flex size-4 shrink-0 items-center justify-center [&_svg]:h-full [&_svg]:w-full">
+            <PowerIcon />
+          </span>
+          {#if hasText}
+            <!-- Оба текста в одной ячейке сетки: ширина кнопки не прыгает при переключении -->
+            <span class="inline-grid whitespace-nowrap">
+              <span class="col-start-1 row-start-1 {on ? 'invisible' : ''}" aria-hidden={on}>{offText}</span>
+              <span class="col-start-1 row-start-1 {on ? '' : 'invisible'}" aria-hidden={!on}>{onText}</span>
+            </span>
+          {/if}
+        </button>
+      {/each}
+      <Tooltip show={showInfo} text={hiddenInfo} side="left" />
+    </div>
+  </div>
+{:else if type !== "checkbox"}
   <div class={twMerge(`relative flex w-full flex-col items-center justify-center gap-1.5`, wrapperClass)} style={accentStyle(accent)}>
     {#if label.name || (help?.info && !infoAfterCaption)}
       <!-- Подпись по умолчанию по центру - над переключателем, который тоже по центру; выравнивание из label.class важнее -->

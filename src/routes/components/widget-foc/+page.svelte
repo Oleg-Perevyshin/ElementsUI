@@ -91,7 +91,7 @@ ${formatObjectToString(focComponent.properties as IWidgetFOCProps)}
 value={foc}
 onEnable={(on) => send("SET", "MotionEnable", { On: on ? 1 : 0 })}
 onZero={() => send("SET", "MotionCalibrate", {})}
-onTune={(hz) => send("SET", "ModuleConfig", { "FOC.TuneHz": hz, "FOC.Run": 1 })}
+onTune={() => send("SET", "ModuleConfig", { "FOC.Run": 1 })}
 onSave={(values) => send("SET", "ModuleConfig", values)}
 onDefaults={() => send("SET", "SystemDefaultConfig", { CfgGroup: "FOC" })}
 onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "FOC" })}
@@ -106,8 +106,7 @@ onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "FOC" })}
         value={foc}
         onEnable={(on) => (foc = { ...foc, Flg: on ? Number(foc.Flg) | 1 : Number(foc.Flg) & ~1 })}
         onZero={() => pulse(0x04, 1300)}
-        onTune={(hz) => {
-          foc = { ...foc, TuneHz: hz }
+        onTune={() => {
           pulse(0x20, 1000)
         }}
         onSave={(values) => {

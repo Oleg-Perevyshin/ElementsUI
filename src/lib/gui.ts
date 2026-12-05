@@ -46,6 +46,7 @@ export const WIDGET_FIELDS = {
     StaIP: text,
     ApIP: text,
     DevBusID: num /* адрес на шине (STM, хабы) - только чтение, показывается HEX */,
+    Mode: num /* режим работы модуля: 0 выкл, 1 работа, 2 наладка */,
     SCLL: num /* уровень логов консоли: 0 OFF, 1 ERROR, 2 WARNING, 3 INFO, 4 DEBUG, 5 TRACE (и копии всех пакетов) */,
   },
   /* Объект FS (FS_WriteState прошивки): Total/Used/Free/List и Upload во время закачки */
@@ -301,12 +302,12 @@ export const widgetPrefixes = (type: WidgetFieldsType, props: { id?: string; gro
 /* Поля, которые виджет сохраняет одним SET ModuleConfig; остальные только читаются */
 export const WIDGET_SAVE_FIELDS = {
   WidgetWiFi: Object.keys(WIDGET_FIELDS.WidgetWiFi) as (keyof IWidgetWiFiConfig)[],
-  WidgetDeviceInfo: ["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
+  WidgetDeviceInfo: ["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
   WidgetRGBStrip: ["Count", "Model", "Order"] as (keyof IWidgetRGBStripConfig)[],
 }
 
 /* Поля main_config, которые есть у каждой прошивки: весь набор STM, у ESP он тоже есть; заглушка GUI облака показывает их у любого устройства */
-export const DEVICE_INFO_COMMON_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = ["DevSN", "DevName", "BindKey", "DevBusID", "DevFW", "RunCnt", "SCLL"]
+export const DEVICE_INFO_COMMON_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = ["DevSN", "DevName", "BindKey", "DevBusID", "DevFW", "RunCnt", "Mode", "SCLL"]
 
 /* Поля WidgetDeviceInfo без своего выбора (show): набор ESP-шлюза */
 export const DEVICE_INFO_DEFAULT_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = [
@@ -318,6 +319,7 @@ export const DEVICE_INFO_DEFAULT_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = [
   "ApIP",
   "DevName",
   "BindKey",
+  "Mode",
   "HostName",
   "WebUser",
   "WebPsw",
@@ -459,9 +461,25 @@ export const mergeDevicePayload = (
 }
 
 /* ********************************************************** */
-/* Раскладка по правилам автора: группа - блоки вплотную; группы разделяет пустая строка или блок во всю ширину (друг под другом), пустая колонка (рядом); см. README «Раскладка и правила для автора GUI» */
+/* Раскладка GUI по правилам автора: пояса сверху вниз, внутри пояса - независимые колонки (раскрытие виджета в одной колонке не двигает соседние) или строки формы; при сужении колонки перетекают по минимальной ширине (сначала вся левая колонка, потом правая). См. README «GUI устройства» */
 const rows = (c: UIComponent): [number, number] => [c.position.row, c.position.row + spanRows(c)]
 const cols = (c: UIComponent): [number, number] => [c.position.col, c.position.col + c.position.width]
+
+/* Горизонтальный диапазон списка блоков [colStart, colEnd) (1-based) */
+const bounds = (list: UIComponent[]): { colStart: number; colEnd: number } => {
+  let colStart = Infinity
+  let colEnd = -Infinity
+  for (const c of list) {
+    const [s, e] = cols(c)
+    if (s < colStart) colStart = s
+    if (e > colEnd) colEnd = e
+  }
+  return { colStart, colEnd }
+}
+
+/* Крупный самодостаточный блок (смарт-виджет, контейнер, график, таблица): уже оформлен карточкой и не нуждается в дополнительной рамке группы */
+export const isCardType = (type: UIType): boolean =>
+  isWidgetType(type) || type === "Accordion" || type === "Tabs" || type === "Graph" || type === "PeriodChart" || type === "Table" || type === "VideoViewer"
 
 /* Деление по оси: gap - новая часть только через пустую клетку (граница групп), без gap - на любой границе (строки формы) */
 const split = (list: UIComponent[], range: (c: UIComponent) => [number, number], gap: boolean) => {
@@ -477,75 +495,284 @@ const split = (list: UIComponent[], range: (c: UIComponent) => [number, number],
   return parts
 }
 
-/* stack - сверху вниз, groups - группы рядом (на телефоне карточки), line - строка формы (рядом с переносом) */
-export type FlowNode = { kind: "leaf"; component: UIComponent } | { kind: "stack" | "groups" | "line"; items: FlowNode[] }
-const leaf = (component: UIComponent): FlowNode => ({ kind: "leaf", component })
+/* Независимые вертикальные колонки внутри пояса:
+   1) пустая колонка-разделитель (split cols, gap=true);
+   2) вплотную поставленные колонки карточек или многострочных столбцов (split cols, gap=false).
+   Однострочный ряд примитивов вплотную (Input | Input | Button) остаётся строкой формы (line), а не колонками. */
+const splitColumns = (list: UIComponent[]): UIComponent[][] => {
+  const byGap = split(list, cols, true)
+  if (byGap.length > 1) return byGap
+  const byEdge = split(list, cols, false)
+  if (byEdge.length > 1) {
+    const hasCardsOrStacks = byEdge.some((part) => part.some((c) => isCardType(c.type)) || (part.length > 1 && split(part, rows, false).length > 1))
+    if (hasCardsOrStacks) return byEdge
+  }
+  return [list]
+}
+
+/* Каждая колонка исходной полосы попала в свою отдельную колонку после слияния (слияние не склеило две соседние колонки в одну) */
+const distinctColumns = (parts: UIComponent[][], merged: UIComponent[][]): boolean => {
+  const seen = new Set<number>()
+  for (const part of parts) {
+    const head = part[0]
+    const idx = merged.findIndex((m) => m.includes(head))
+    if (idx < 0 || seen.has(idx)) return false
+    seen.add(idx)
+  }
+  return true
+}
+
+/* Разбиение списка на горизонтальные пояса: соседние строковые полосы с совместимыми колоночными треками (или вплотную идущие строки одной формы) объединяются в один пояс; смена числа колонок (например 2 -> 3 или 2 -> 4) или блок-барьер открывают новый пояс */
+const splitBands = (list: UIComponent[]): UIComponent[][] => {
+  const strips = split(list, rows, false)
+  if (strips.length <= 1) return strips
+
+  const bands: UIComponent[][] = []
+  let run = [...strips[0]]
+  let runEnd = Math.max(...run.map((c) => rows(c)[1]))
+  let runParts = splitColumns(run)
+
+  for (let i = 1; i < strips.length; i++) {
+    const strip = strips[i]
+    const stripStart = Math.min(...strip.map((c) => rows(c)[0]))
+    const stripEnd = Math.max(...strip.map((c) => rows(c)[1]))
+    const stripParts = splitColumns(strip)
+
+    const merged = [...run, ...strip]
+    const mergedParts = splitColumns(merged)
+
+    /* Совместимая многоколоночная сетка: обе полосы ложатся в общие колоночные треки, ничего не схлопнулось */
+    const compatibleColumns = mergedParts.length >= 2 && distinctColumns(runParts, mergedParts) && distinctColumns(stripParts, mergedParts)
+
+    /* Строки одной плотной формы без пустой строки и без барьеров (карточек, разделителей) */
+    const touchingForm =
+      stripStart === runEnd &&
+      runParts.length === 1 &&
+      stripParts.length === 1 &&
+      !run.some((c) => isCardType(c.type) || c.type === "Divider") &&
+      !strip.some((c) => isCardType(c.type) || c.type === "Divider")
+
+    if (compatibleColumns || touchingForm) {
+      run = merged
+      runEnd = Math.max(runEnd, stripEnd)
+      runParts = mergedParts
+    } else {
+      bands.push(run)
+      run = [...strip]
+      runEnd = stripEnd
+      runParts = stripParts
+    }
+  }
+  bands.push(run)
+  return bands
+}
+
+/* stack - пояса сверху вниз, groups - независимые вертикальные колонки рядом, line - строка формы (поля вплотную с переносом) */
+export type FlowNode =
+  | { kind: "leaf"; component: UIComponent; colStart: number; colEnd: number }
+  | { kind: "stack" | "groups" | "line"; items: FlowNode[]; colStart: number; colEnd: number }
+
+const leaf = (component: UIComponent): FlowNode => ({
+  kind: "leaf",
+  component,
+  colStart: component.position.col,
+  colEnd: component.position.col + component.position.width,
+})
 
 /* Группа без пустых клеток внутри: строки формы сверху вниз, в строке блоки рядом; блок в несколько строк (джойстик) встаёт рядом со своими соседями */
 const form = (list: UIComponent[]): FlowNode => {
   if (list.length === 1) return leaf(list[0])
+  const { colStart, colEnd } = bounds(list)
   const bands = split(list, rows, false)
-  if (bands.length > 1) return { kind: "stack", items: bands.map(form) }
+  if (bands.length > 1) return { kind: "stack", items: bands.map(form), colStart, colEnd }
   const columns = split(list, cols, false)
-  if (columns.length > 1) return { kind: "line", items: columns.map(form) }
-  return { kind: "stack", items: [...list].sort((a, b) => a.position.row - b.position.row || a.position.col - b.position.col).map(leaf) }
-}
-
-/* Участки между блоками во всю ширину (разделитель, график): такой блок - тоже граница разделов */
-const parts = (list: UIComponent[]) => {
-  const out: UIComponent[][] = []
-  let run: UIComponent[] = []
-  for (const band of split(list, rows, false)) {
-    if (split(band, cols, false).length > 1) {
-      run.push(...band)
-      continue
-    }
-    if (run.length) out.push(run)
-    out.push(band)
-    run = []
+  if (columns.length > 1) return { kind: "line", items: columns.map(form), colStart, colEnd }
+  return {
+    kind: "stack",
+    items: [...list].sort((a, b) => a.position.row - b.position.row || a.position.col - b.position.col).map(leaf),
+    colStart,
+    colEnd,
   }
-  if (run.length) out.push(run)
-  return out
 }
 
 export const layoutFlow = (list: UIComponent[]): FlowNode => {
+  if (list.length === 0) return { kind: "stack", items: [], colStart: 1, colEnd: 1 }
   if (list.length === 1) return leaf(list[0])
+  const { colStart, colEnd } = bounds(list)
+
+  /* Пояса сверху вниз (учитывают полноширинные барьеры и смену числа колонок) */
+  const bands = splitBands(list)
+  if (bands.length > 1) return { kind: "stack", items: bands.map(layoutFlow), colStart, colEnd }
+
+  /* Независимые вертикальные колонки внутри пояса */
+  const groups = splitColumns(list)
+  if (groups.length > 1) return { kind: "groups", items: groups.map(layoutFlow), colStart, colEnd }
+
+  /* Внутри одной колонки - разделы через пустую строку */
   const sections = split(list, rows, true)
-  if (sections.length > 1) return { kind: "stack", items: sections.map(layoutFlow) }
-  const runs = parts(list)
-  if (runs.length > 1) return { kind: "stack", items: runs.map(layoutFlow) }
-  const groups = split(list, cols, true)
-  if (groups.length > 1) return { kind: "groups", items: groups.map(layoutFlow) }
+  if (sections.length > 1) return { kind: "stack", items: sections.map(layoutFlow), colStart, colEnd }
+
   return form(list)
 }
 
-/* Наименьшая удобная ширина блока на телефоне, px; не указан - во всю ширину */
-const MIN_PX: Partial<Record<UIType, number>> = {
+/* Узел содержит хотя бы одну карточку (смарт-виджет, контейнер, график, таблицу) */
+export const hasCardNode = (node: FlowNode): boolean => (node.kind === "leaf" ? isCardType(node.component.type) : node.items.some(hasCardNode))
+
+/* Компактная группа из мелких примитивов (канал, мотор): при переносе на узком экране получает лёгкую рамку карточки */
+export const isCompactGroup = (node: FlowNode): boolean => node.kind !== "leaf" && !hasCardNode(node)
+
+/* Наименьшая удобная ширина компонента, px: используется для адаптивного перестроения колонок без жёсткого порога */
+const MIN_PX: Record<UIType, number> = {
   Switch: 90,
-  Input: 120,
-  Select: 130,
-  Slider: 120,
-  Button: 110,
   TextField: 100,
-  ProgressBar: 140,
+  Divider: 100,
+  Button: 110,
+  Input: 120,
+  Slider: 120,
   Widget: 120,
+  Select: 130,
+  ProgressBar: 140,
   Joystick: 200,
+  FileAttach: 220,
+  PeriodChart: 260,
+  Graph: 300,
+  VideoViewer: 300,
+  Accordion: 300,
+  Tabs: 300,
+  Table: 320,
+  WidgetDeviceInfo: 320,
+  WidgetFirmware: 320,
+  WidgetEncoder: 320,
+  WidgetHoming: 320,
+  WidgetWiFi: 320,
+  WidgetLoRa: 320,
+  WidgetFileSystem: 320,
+  WidgetRGBStrip: 320,
+  WidgetIMU: 320,
+  WidgetMag: 320,
+  WidgetFOC: 340,
+  WidgetStackInfo: 340,
+  WidgetAHRS: 340,
+  WidgetMap: 360,
+  WidgetPFD: 380,
 }
+
 export const flowMinWidth = (node: FlowNode): number => {
   if (node.kind === "leaf") {
-    /* Список кнопками - по ширине вариантов, не поместится в пол-экрана - во всю ширину */
     const props = node.component.properties as { type?: string; options?: unknown[] }
     if (node.component.type === "Select" && props.type === "buttons") {
       const px = 44 * (props.options?.length ?? 2)
-      return px > 300 ? Infinity : Math.max(px, 120)
+      return Math.min(360, Math.max(px, 120))
     }
-    return MIN_PX[node.component.type] ?? Infinity
+    return MIN_PX[node.component.type] ?? 320
   }
+  if (node.items.length === 0) return 0
   const widths = node.items.map(flowMinWidth)
-  return node.kind === "stack" ? Math.max(...widths) : widths.reduce((sum, w) => sum + w + 8, -8)
+  if (node.kind === "stack") return Math.max(...widths)
+  if (node.kind === "line") {
+    /* Короткая строка формы (2-3 поля, например «Питание | Статус | Сброс») старается держаться вместе, длинные строки из 4+ полей переносятся внутри своей колонки */
+    const sum = widths.reduce((acc, w) => acc + w + 8, -8)
+    return node.items.length <= 3 ? Math.min(sum, 380) : Math.min(sum, Math.max(...widths) * 2 + 8)
+  }
+  /* Вложенные группы умеют сами перестраиваться, но требуют не меньше самого широкого столбца */
+  return Math.max(...widths)
 }
 
-/* Компьютер: сетка из колонок автора, внутренние пустые колонки (границы групп) - узкая полоса вместо полной колонки */
+/* Упаковка колонок пояса (groups) или полей строки (line) по рядам с учётом текущей доступной ширины availWidth:
+   - если все помещаются - один ряд в пропорциях конструктора (colEnd - colStart);
+   - если это 4+ однотипные компактные карточки (каналы) - ровная сетка uniformCols (например 4 -> 2×2, 6 -> 3×2);
+   - иначе - жадная упаковка слева направо (например 3 -> 2+1 -> 1), сохраняя порядок «сначала левая колонка, потом правая». */
+export interface PackedFlow {
+  rows: FlowNode[][]
+  uniformCols: number
+}
+
+export const packFlowRows = (items: FlowNode[], availWidth: number, gap = 8, allowUniform = false): PackedFlow => {
+  if (items.length <= 1) return { rows: items.length ? [items] : [], uniformCols: 0 }
+  const mins = items.map(flowMinWidth)
+  const totalMin = mins.reduce((sum, w) => sum + w, 0) + (items.length - 1) * gap
+  if (availWidth <= 0 || totalMin <= availWidth) return { rows: [items], uniformCols: 0 }
+
+  /* Однотипные группы-каналы (4+ равных по ширине и минимуму колонок): ровная сетка без растянутого сироты в последней строке */
+  if (allowUniform && items.length >= 4) {
+    const spans = items.map((n) => Math.max(1, n.colEnd - n.colStart))
+    const sameMin = mins.every((w) => Math.abs(w - mins[0]) <= 16)
+    const sameSpan = spans.every((s) => Math.abs(s - spans[0]) <= 1)
+    if (sameMin && sameSpan) {
+      const cardMin = Math.max(...mins) + (items.every(isCompactGroup) ? 18 : 0)
+      const maxCols = Math.max(1, Math.min(items.length, Math.floor((availWidth + gap) / (cardMin + gap))))
+      /* Избегаем 1 сироты в последней строке (например 4 -> 2×2 вместо 3+1, 6 -> 3×2 вместо 4+2/5+1) */
+      let colsCount = maxCols
+      while (colsCount > 1 && items.length % colsCount === 1) colsCount--
+      if (items.length === 6 && colsCount === 4) colsCount = 3
+      const rowsOut: FlowNode[][] = []
+      for (let i = 0; i < items.length; i += colsCount) rowsOut.push(items.slice(i, i + colsCount))
+      return { rows: rowsOut, uniformCols: colsCount }
+    }
+  }
+
+  /* Жадная упаковка слева направо по минимальным ширинам */
+  const rowsOut: FlowNode[][] = []
+  let current: FlowNode[] = [items[0]]
+  let used = mins[0]
+  for (let i = 1; i < items.length; i++) {
+    if (used + gap + mins[i] <= availWidth) {
+      current.push(items[i])
+      used += gap + mins[i]
+    } else {
+      rowsOut.push(current)
+      current = [items[i]]
+      used = mins[i]
+    }
+  }
+  rowsOut.push(current)
+  return { rows: rowsOut, uniformCols: 0 }
+}
+
+/* CSS grid-template-columns для одного ряда упакованных колонок: всегда minmax(0, ...fr), чтобы не раздувать контейнер и не вызывать ResizeObserver loop; при известной availWidth узкие асимметричные колонки не сжимаются ниже flowMinWidth */
+export const flowRowTracks = (row: FlowNode[], availWidth = 0, gap = 8): string => {
+  if (row.length <= 1) return "minmax(0, 1fr)"
+  const spans = row.map((n) => Math.max(1, n.colEnd - n.colStart))
+  if (availWidth <= 0) return spans.map((s) => `minmax(0, ${s}fr)`).join(" ")
+
+  const mins = row.map(flowMinWidth)
+  const inner = Math.max(1, availWidth - (row.length - 1) * gap)
+  const totalMin = mins.reduce((a, b) => a + b, 0)
+  if (totalMin >= inner) {
+    /* Все колонки упёрлись в минимум: распределяем пропорционально их минимальным ширинам */
+    return mins.map((m) => `minmax(0, ${Math.max(1, Math.round(m))}fr)`).join(" ")
+  }
+
+  /* Распределяем ширину по пропорциям конструктора, но ни одну колонку не делаем уже её flowMinWidth */
+  const sumSpan = spans.reduce((a, b) => a + b, 0)
+  const widths = spans.map((s) => (inner * s) / sumSpan)
+  const locked = new Array<boolean>(row.length).fill(false)
+  let changed = true
+  while (changed) {
+    changed = false
+    let lockedSum = 0
+    let freeSpan = 0
+    for (let i = 0; i < row.length; i++) {
+      if (locked[i]) lockedSum += widths[i]
+      else freeSpan += spans[i]
+    }
+    const freePx = Math.max(0, inner - lockedSum)
+    for (let i = 0; i < row.length; i++) {
+      if (locked[i]) continue
+      const w = freeSpan > 0 ? (freePx * spans[i]) / freeSpan : mins[i]
+      if (w < mins[i]) {
+        widths[i] = mins[i]
+        locked[i] = true
+        changed = true
+      } else {
+        widths[i] = w
+      }
+    }
+  }
+  return widths.map((w) => `minmax(0, ${Math.max(1, Math.round(w))}fr)`).join(" ")
+}
+
+/* Компьютер (режим подложки-картинки): сетка из колонок автора, внутренние пустые колонки - узкая полоса вместо полной колонки */
 const GUTTER = "0.75rem"
 export const layoutColumns = (list: UIComponent[], total: number) => {
   const used = new Set<number>()

@@ -64,7 +64,7 @@
   const hints = $derived(hintsSetting("WidgetStackInfo", persistKey))
 
   let heaps = $derived(
-    (value?.Heap ?? []).map((h) => {
+    (Array.isArray(value?.Heap) ? value.Heap : []).map((h) => {
       const used = Math.max(h.Total - h.Free, 0)
       const peak = Math.max(h.Total - h.MinFree, used)
       return { ...h, used, usedPercent: percent(used, h.Total), peakPercent: percent(peak, h.Total) }
@@ -91,7 +91,7 @@
     FreeMin: number
     FreeMinAccent?: AccentColor
   }
-  let tasks = $derived([...(value?.Tasks ?? [])].sort((a, b) => a.FreeMin - b.FreeMin))
+  let tasks = $derived([...(Array.isArray(value?.Tasks) ? value.Tasks : [])].sort((a, b) => a.FreeMin - b.FreeMin))
   let hasCore = $derived(tasks.some((t) => t.Core !== undefined))
   /* Загрузка задачи, % одного ядра с прошлого ответа: от 50 % - оранжевая, от 80 % - красная; IDLE - это свободное время ядра, не подсвечивается */
   let hasCpu = $derived(tasks.some((t) => t.CPU !== undefined))

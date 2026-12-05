@@ -10,6 +10,7 @@
   import SensorReadout from "../SensorReadout.svelte"
   import SectionHead from "../SectionHead.svelte"
   import HomingIcon from "./HomingIcon.svelte"
+  import HomeIcon from "./HomeIcon.svelte"
   import { hint, hintsSetting } from "../hints"
   import { accentStyle } from "../accent"
   import { readPersistedCollapsed, writePersistedCollapsed } from "../widgetCollapse"
@@ -23,6 +24,7 @@
     label = {},
     value = {},
     searchMs = 120000,
+    refreshMs = 1000,
     collapsed = $bindable(false),
     persistKey,
     onSearch,
@@ -90,6 +92,30 @@
   const width = $derived(found && lo !== undefined && hi !== undefined ? (twoSensors ? hi - lo : norm360(hi - lo)) : undefined)
   const center = $derived(width && lo !== undefined ? (twoSensors ? lo + width / 2 : norm360(lo + width / 2)) : undefined)
   const deviation = $derived(pos !== undefined && center !== undefined ? (twoSensors ? pos - center : norm360(pos - center + 180) - 180) : undefined)
+  /* Положение относительно нулевого (домашнего) положения после базирования - зависит от типа и режима */
+  const homeRelative = $derived.by(() => {
+    if (pos === undefined) return undefined
+    const off = finite(value.Off) ?? 0
+    if (singleSensor) {
+      const sp = finite(value.SensorPos)
+      if (!found || sp === undefined) return undefined
+      return mode === "rotarySensor" ? norm360(pos - sp + 180) - 180 : pos - sp
+    }
+    if (twoSensors) {
+      if (!found || center === undefined) return undefined
+      return pos - (center + off)
+    }
+    if (hasBase) {
+      if (!found || center === undefined) return undefined
+      return norm360(pos - (center + off) + 180) - 180
+    }
+    return norm360(pos - off + 180) - 180
+  })
+  const headerPos = $derived.by(() => {
+    if (homeRelative === undefined) return "-"
+    const clean = Math.abs(homeRelative) < 0.05 ? 0 : homeRelative
+    return `${clean > 0 ? "+" : ""}${clean.toFixed(1)}${unit === "°" ? "°" : ` ${unit}`}`
+  })
   /* Доля хода 0..1 для угла датчика; за краем - ближний край, outside = true */
   const along = (a: number | undefined) => {
     if (a === undefined || width === undefined || lo === undefined || width <= 0) return undefined
@@ -134,6 +160,14 @@
     }, 1000)
   }
   const busy = $derived(searching || st === 1)
+
+  /* Медленная телеметрия: в свёрнутом виде реже (не чаще 2 с), чтобы угол в шапке оставался живым без лишней нагрузки на шину */
+  $effect(() => {
+    if (!refreshMs || !onRefresh || searching) return
+    const period = collapsed ? Math.max(refreshMs, 2000) : refreshMs
+    const timer = setInterval(() => onRefresh?.(), period)
+    return () => clearInterval(timer)
+  })
 
   /* Настройки: общие и способа; правка локальная до «Сохранить» */
   const COMMON = [
@@ -186,16 +220,23 @@
   style={rootStyle}
 >
   <WidgetHeader icon={HomingIcon} label={label?.name || $T("widget.home.title")} bind:collapsed {hints}>
-    {#snippet right(narrow)}
-      <!-- Команда оси в главной шапке: видна и в свёрнутом виджете -->
-      <div class="flex flex-wrap items-center justify-end gap-2">
+    {#snippet right(narrow: boolean)}
+      <!-- Текущее положение относительно дома слева с фиксированной шириной, кнопка «Домой» на одном месте справа (на узкой шапке - значком 32×32) -->
+      <div class="flex items-center justify-end gap-2">
+        <span
+          class="min-w-[4.75rem] text-right font-mono text-[13px] font-semibold whitespace-nowrap text-(--muted-color) tabular-nums"
+          use:hint={{ text: $T("widget.home.hint.headerPos"), enabled: $hints }}
+        >
+          {headerPos}
+        </span>
         {#if onSearch}
           <!-- «Домой» всегда заново ищет базу выбранным способом и выводит ось домой с учётом смещения -->
           <div use:hint={{ text: $T("widget.home.hint.search"), enabled: $hints }}>
             <UI.Button
-              wrapperClass="w-40"
+              wrapperClass="w-auto shrink-0"
+              componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
               variant="primary"
-              content={{ name: $T("widget.home.goHome") }}
+              content={narrow ? { icon: HomeIcon, info: { text: $T("widget.home.goHome"), side: "left" } } : { icon: HomeIcon, name: $T("widget.home.goHome") }}
               disabled={busy || !onSearch || (!singleSensor && !hasBase)}
               confirm={$T(`widget.home.search.confirm.${mode}`, { 0: shown("Force") ?? 100 })}
               onClick={search}
