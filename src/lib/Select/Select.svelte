@@ -369,7 +369,7 @@
               disabled={option.disabled || disabled}
               aria-pressed={selected}
               aria-label={option.icon && !showNames ? option.name : undefined}
-              onpointerenter={(event) => (hoveredIndex = option.icon && option.name && !showNames && isHoverPointer(event) ? index : -1)}
+              onpointerenter={(event) => (hoveredIndex = (option.tooltip || (option.icon && option.name && !showNames)) && isHoverPointer(event) ? index : -1)}
               onpointerleave={() => (hoveredIndex = -1)}
             >
               <!-- Значок вместо подписи (подпись - в подсказке), с showNames - значок и подпись рядом -->
@@ -380,8 +380,8 @@
                 {/if}
               </span>
             </button>
-            {#if option.icon && option.name && !showNames}
-              <Tooltip show={hoveredIndex === index} text={option.name} side="top" />
+            {#if option.tooltip || (option.icon && option.name && !showNames)}
+              <Tooltip show={hoveredIndex === index} text={option.tooltip ?? option.name ?? ""} side="top" />
             {/if}
           </div>
         {/each}

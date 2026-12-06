@@ -509,6 +509,8 @@ export interface IOption<T = unknown> {
   accent?: AccentColor
   /* Значок варианта: SVG-разметка, компонент или короткая метка ("S", "XL"). В type="buttons" показывается вместо name (name - подсказка и aria-label), с showNames - рядом с name; в списке и у выбранного значения - перед name */
   icon?: IconSource
+  /* Всплывающая подсказка при наведении на кнопку варианта в type="buttons" */
+  tooltip?: string
 }
 
 /* ********************************************************** */

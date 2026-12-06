@@ -103,9 +103,9 @@ const translations = {
     zh: "传感器每秒输出的采样数。越快响应越快，但噪声和负载越大。\n**有 INT1** - 设备读取每个采样\n**无 INT1** - 设备按此频率轮询传感器，但不超过 1 kHz",
   },
   "sensor.hint.lpf": {
-    ru: "**Малошумный** - частота среза встроенного фильтра: всё быстрее неё сглаживается. Ниже - меньше шум, но больше задержка. Выше половины частоты данных не бывает\nС частотой данных от 2 кГц полоса фиксирована по даташиту, поле её только показывает\nПеред ним антиалиасинговый фильтр прошивки с полосой около половины частоты данных\n**Экономичный** - усреднение: **Нет** или **×16** - среднее по 16 отсчётам",
-    en: "**Low noise** - cutoff of the built-in filter: anything faster is smoothed. Lower means less noise but more delay. Never above half the data rate\nFrom a 2 kHz data rate the bandwidth is fixed by the datasheet, the field only shows it\nThe firmware anti-alias filter in front of it has a bandwidth of about half the data rate\n**Low power** - averaging: **None** or **×16** - the mean of 16 samples",
-    zh: "**低噪声** - 内置滤波器截止频率：高于它的变化被平滑。越低噪声越小，但延迟越大。不超过数据速率的一半\n数据速率达到 2 kHz 及以上时带宽按数据手册固定，该字段仅显示带宽\n其前面的固件抗混叠滤波器带宽约为数据速率的一半\n**低功耗** - 平均：**无** 或 **×16** - 16 次采样平均",
+    ru: "**Малошумный (<= 1 кГц)** - полоса встроенного UI-фильтра (порядок 1-3): ниже срез - меньше шум, чуть больше задержка\n**Малошумный (>= 2 кГц)** - полоса аппаратного антиалиасингового фильтра AAF (порядок фиксирован); максимальное значение - авто (ODR/2, ограничено Dec2)\n**Экономичный** - усреднение: **Нет** или **×16** - среднее по 16 отсчётам",
+    en: "**Low noise (<= 1 kHz)** - built-in UI filter cutoff (order 1-3): lower cutoff gives less noise and slightly more delay\n**Low noise (>= 2 kHz)** - hardware anti-alias filter (AAF) cutoff (fixed order); highest option is auto (ODR/2, limited by Dec2)\n**Low power** - averaging: **None** or **×16** - the mean of 16 samples",
+    zh: "**低噪声 (<= 1 kHz)** - 内置 UI 滤波器截止频率（1-3 阶）：越低噪声越小，延迟略增\n**低噪声 (>= 2 kHz)** - 硬件抗混叠滤波器 (AAF) 截止频率（阶数固定）；最大值表示自动 (ODR/2，受 Dec2 限制)\n**低功耗** - 平均：**无** 或 **×16** - 16 次采样平均",
   },
   "sensor.hint.lpfOrder": {
     ru: "Крутизна фильтра: чем выше порядок, тем сильнее подавляется шум выше частоты среза и чуть больше задержка",

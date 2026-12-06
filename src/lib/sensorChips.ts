@@ -102,34 +102,33 @@ const ICM42688_LPF_3DB = [
 ]
 /* Код 0 при ODR 100, 50, 25 и 12.5 Гц по порядкам */
 const ICM42688_LPF_C0: Record<number, number[]> = { 100: [49.8, 49.3, 49.3], 50: [24.9, 24.7, 24.6], 25: [12.5, 12.3, 12.3], 12.5: [12.5, 12.3, 12.3] }
-/* С 2 кГц полоса по даташиту фиксирована и от кода и порядка не зависит: фильтр показывает её недоступным полем, порядок скрыт */
+/* С 2 кГц UI-фильтр чипа обходится (полоса Dec2 фиксирована в ICM42688_LPF_FIXED), поэтому коды 1-7 управляют аппаратным AAF (DS-000347, 5.3), а код 0 - авто AAF (ODR/2) */
 const ICM42688_LPF_FIXED_ODR = 2000
 const ICM42688_LPF_FIXED: Record<number, number> = { 32000: 8400, 16000: 4194.1, 8000: 2096.3, 4000: 1048.1, 2000: 524 }
+const ICM42688_AAF_BW: Record<number, number> = { 1: 488, 2: 394, 3: 303, 4: 258, 5: 213, 6: 170, 7: 84 }
 /* Полоса -3 дБ для кода, ODR до 1 кГц и порядка (код порядка 0-2) */
 const icm42688Bw = (code: number, odr: number, order: number) => {
   const table = ICM42688_LPF_3DB[Math.min(2, Math.max(0, order))]
   if (code === 0 && odr < 200) return ICM42688_LPF_C0[odr]?.[Math.min(2, Math.max(0, order))] ?? odr / 2
   return (odr >= 1000 ? table[0] : odr >= 500 ? table[1] : table[2])[code]
 }
-/* Режим узла даёт данные с UI-фильтром: LN и ODR до 1 кГц (LP акселерометра - усреднение) */
-/* Фильтр не выбирается: LN и ODR от 2 кГц - полоса фиксирована */
-const icm42688LpfLocked = (accel: boolean) => (read: SensorChipRead) =>
-  !(accel && icm42688Lp(read)) && (ICM42688_ODR_HZ[read("odr") ?? -1] ?? 0) >= ICM42688_LPF_FIXED_ODR
+/* Порядок UI-фильтра доступен только в LN при ODR <= 1 кГц (у AAF на ODR >= 2 кГц порядок фиксирован) */
 const icm42688OrderShown = (accel: boolean) => (read: SensorChipRead) =>
   !(accel && icm42688Lp(read)) && (ICM42688_ODR_HZ[read("odr") ?? -1] ?? 0) < ICM42688_LPF_FIXED_ODR
-/* Фильтр: LN - полоса не выше ODR/2 (выше Найквиста смысла нет), код 0 (ODR/2) есть всегда; LP акселерометра - только усреднение 1 или 16 */
+/* Фильтр: LN <= 1 кГц - полоса не выше ODR/2, код 0 (ODR/2) всегда; LN >= 2 кГц - коды 0..7 управляют AAF; LP акселерометра - усреднение 1 или 16 */
 const icm42688LpfAvailable = (accel: boolean) => (code: number, read: SensorChipRead) => {
   if (accel && icm42688Lp(read)) return code === 1 || code === 6
   const odr = ICM42688_ODR_HZ[read("odr") ?? -1]
   if (!odr || odr >= ICM42688_LPF_FIXED_ODR || code === 0) return true
   return icm42688Bw(code, odr, read("lpfOrder") ?? 2) <= odr / 2 + 1e-9
 }
-/* Подпись фильтра: LN - полоса -3 дБ по даташиту для ODR и порядка своего узла, LP акселерометра - усреднение */
+/* Подпись фильтра: LN <= 1 кГц - полоса UI-фильтра, LN >= 2 кГц - полоса AAF (код 0 - авто Dec2), LP - усреднение */
 const icm42688LpfName = (accel: boolean) => (code: number, read: SensorChipRead) => {
   if (accel && icm42688Lp(read)) return code === 6 ? "@avg16" : "@avg1"
   const odr = ICM42688_ODR_HZ[read("odr") ?? -1]
   if (!odr) return `#${code}`
-  return hz(odr >= ICM42688_LPF_FIXED_ODR ? ICM42688_LPF_FIXED[odr] : icm42688Bw(code, odr, read("lpfOrder") ?? 2))
+  if (odr >= ICM42688_LPF_FIXED_ODR) return hz(code === 0 ? ICM42688_LPF_FIXED[odr] : (ICM42688_AAF_BW[code] ?? ICM42688_LPF_FIXED[odr]))
+  return hz(icm42688Bw(code, odr, read("lpfOrder") ?? 2))
 }
 const ICM42688_LPF = opts([0, 1, 2, 3, 4, 5, 6, 7].map((code) => [code, `#${code}`]))
 const LPF_ORDER = opts([
@@ -187,7 +186,6 @@ export const SENSOR_CHIPS: SensorChip[] = [
               end: 13,
               type: "select",
               options: ICM42688_LPF,
-              locked: icm42688LpfLocked(true),
               available: icm42688LpfAvailable(true),
               format: icm42688LpfName(true),
             },
@@ -240,7 +238,6 @@ export const SENSOR_CHIPS: SensorChip[] = [
               end: 26,
               type: "select",
               options: ICM42688_LPF,
-              locked: icm42688LpfLocked(false),
               available: icm42688LpfAvailable(false),
               format: icm42688LpfName(false),
             },
