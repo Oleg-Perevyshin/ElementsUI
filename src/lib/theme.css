@@ -415,10 +415,16 @@
   /* Акцент как текст, значок, рамка или кольцо фокуса: заливка --accent-color в тёмной теме темна для этого. В виджете с мастер-цветом - --X-text этого цвета */
   --accent-text: var(--blue-text);
   --accent-soft: rgb(47 117 255 / 0.14);
+  /* Матрица текста на заливках ролей: белый на насыщенных, тёмный (#10141a) только на светлых тёплых (orange, yellow) */
   --on-accent: #ffffff;
-  --on-orange: #1d1d1f;
-  --on-yellow: #1d1d1f;
-  --on-cyan: #1d1d1f;
+  --on-gray: #ffffff;
+  --on-red: #ffffff;
+  --on-orange: #10141a;
+  --on-yellow: #10141a;
+  --on-green: #ffffff;
+  --on-cyan: #ffffff;
+  --on-blue: #ffffff;
+  --on-purple: #ffffff;
 
   --shadow-color: #34343a;
   --border-shadow-color: 0 1px 2px rgb(16 24 40 / 0.05);
@@ -428,15 +434,15 @@
   --elevation-3: 0 12px 32px rgb(16 24 40 / 0.12);
   --scrollbar-color: #c4c9d2;
 
-  /* Ровная гамма OKLCH: тоны 27, 58, 98, 150, 225, 262, 310, соседние цвета различаются одинаково хорошо. Заливки: текст на них от 4.6:1 в обеих темах (белый, у оранжевого, жёлтого и голубого тёмный --on-orange, --on-yellow, --on-cyan) */
+  /* Ровная гамма OKLCH: тоны 27, 58, 98, 150, 232, 262, 310, соседние цвета различаются одинаково хорошо. Заливки: текст на них от 4.6:1 (WCAG) и Lc >= 60 (APCA) в обеих темах (белый на всех, кроме светлых orange и yellow с тёмным --on-orange, --on-yellow) */
   --gray-color: #e4e7ec;
   /* Серый как мастер-цвет: --gray-color это светлая поверхность, для акцента нужен средний серый под белый текст */
   --gray-accent: #72757b;
   --red-color: #e22729;
-  --orange-color: #fb8900;
+  --orange-color: #ff9824;
   --yellow-color: #f4d400;
   --green-color: #00873d;
-  --cyan-color: #00c3f5;
+  --cyan-color: #007daa;
   --blue-color: #256bf7;
   --purple-color: #a448dc;
 
@@ -490,10 +496,16 @@
   --accent-color: var(--blue-color);
   --accent-text: var(--blue-text);
   --accent-soft: rgb(65 129 255 / 0.2);
+  /* Матрица текста на заливках ролей: белый на насыщенных, тёмный (#10141a) только на светлых тёплых (orange, yellow) */
   --on-accent: #ffffff;
-  --on-orange: #1d1d1f;
-  --on-yellow: #1d1d1f;
-  --on-cyan: #1d1d1f;
+  --on-gray: #ffffff;
+  --on-red: #ffffff;
+  --on-orange: #10141a;
+  --on-yellow: #10141a;
+  --on-green: #ffffff;
+  --on-cyan: #ffffff;
+  --on-blue: #ffffff;
+  --on-purple: #ffffff;
 
   --shadow-color: #000000;
   --border-shadow-color: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -503,7 +515,7 @@
   --elevation-3: 0 12px 32px rgb(0 0 0 / 0.5);
   --scrollbar-color: #333a47;
 
-  /* Ровная гамма OKLCH: тоны 27, 58, 98, 150, 225, 262, 310, соседние цвета различаются одинаково хорошо. Заливки: текст на них от 4.6:1 в обеих темах (белый, у оранжевого, жёлтого и голубого тёмный --on-orange, --on-yellow, --on-cyan) */
+  /* Ровная гамма OKLCH: тоны 27, 58, 98, 150, 232, 262, 310, соседние цвета различаются одинаково хорошо. Заливки: текст на них от 4.6:1 (WCAG) и Lc >= 60 (APCA) в обеих темах (белый на всех, кроме светлых orange и yellow с тёмным --on-orange, --on-yellow) */
   --gray-color: #2b313d;
   /* Серый как мастер-цвет: --gray-color это светлая поверхность, для акцента нужен средний серый под белый текст */
   --gray-accent: #72757b;
@@ -511,7 +523,7 @@
   --orange-color: #ff9739;
   --yellow-color: #ffde0b;
   --green-color: #00873d;
-  --cyan-color: #27cdff;
+  --cyan-color: #007daa;
   --blue-color: #256bf7;
   --purple-color: #a448dc;
 
@@ -568,10 +580,11 @@
 }
 .bg-gray {
   --bg-color: var(--gray-color);
+  --on-accent: var(--font-color);
 }
 .bg-red {
   --bg-color: var(--red-color);
-  --on-accent: #ffffff;
+  --on-accent: var(--on-red);
 }
 .bg-orange {
   --bg-color: var(--orange-color);
@@ -583,7 +596,7 @@
 }
 .bg-green {
   --bg-color: var(--green-color);
-  --on-accent: #ffffff;
+  --on-accent: var(--on-green);
 }
 .bg-cyan {
   --bg-color: var(--cyan-color);
@@ -591,11 +604,11 @@
 }
 .bg-blue {
   --bg-color: var(--blue-color);
-  --on-accent: #ffffff;
+  --on-accent: var(--on-blue);
 }
 .bg-purple {
   --bg-color: var(--purple-color);
-  --on-accent: #ffffff;
+  --on-accent: var(--on-purple);
 }
 
 /* Мягкие варианты - для карточек, плашек и подсветки, где заливка не должна кричать */

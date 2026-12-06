@@ -34,8 +34,9 @@
   let activePage = $derived(page.url.pathname.split("/").filter(Boolean)[2] ?? "")
 
   const T = UI.T
-  /* Разделы о библиотеке целиком: протоколы, словари, GUI устройства, песочница GUI, окна и уведомления */
+  /* Разделы о библиотеке целиком: главная, протоколы, словари, GUI устройства, песочница GUI, окна и уведомления */
   const guideItems = $derived([
+    { page: "", name: $T("library.home") },
     { page: "protocols", name: $T("library.protocols") },
     { page: "dictionaries", name: $T("library.dictionaries") },
     { page: "gui", name: $T("library.gui") },
@@ -182,7 +183,12 @@
       <span class="px-1 text-xs font-semibold tracking-wide text-(--muted-color) uppercase">{$T("library.section_library")}</span>
       {#each guideItems as item}
         <div class="flex w-full">
-          <UI.Button content={{ name: item.name }} variant="secondary" componentClass="h-10 text-left" onClick={() => goto(`/ElementsUI/guide/${item.page}`)} />
+          <UI.Button
+            content={{ name: item.name }}
+            variant="secondary"
+            componentClass="h-10 text-left"
+            onClick={() => goto(item.page ? `/ElementsUI/guide/${item.page}` : "/ElementsUI/")}
+          />
           {#if activePage === item.page}
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">
               <path
