@@ -1,5 +1,6 @@
 <!-- $lib/SensorMountSettings.svelte - отдельные углы поворота любого датчика в систему координат корпуса -->
 <script lang="ts">
+  import { slide } from "svelte/transition"
   import * as UI from "."
   import { T } from "./locales/i18n"
   import SectionHead from "./SectionHead.svelte"
@@ -73,7 +74,7 @@
 <div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
   <div class="px-3 py-2"><SectionHead {title} {summary} bind:open /></div>
   {#if open}
-    <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3">
+    <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3" transition:slide={{ duration: 150 }}>
       <p class="text-[12px] leading-snug text-(--muted-color)">{$T("widget.sensor.mount.info")}</p>
       <div class="grid grid-cols-2 gap-2 @[30rem]:grid-cols-4">
         {#each presets as preset (preset.label)}
@@ -117,7 +118,9 @@
       </div>
       {#if onSave}
         <div class="flex flex-col items-center gap-2">
-          <span class="text-[12px] text-(--muted-color) {dirty ? '' : 'invisible'}">{$T("widget.common.unsaved")}</span>
+          {#if dirty}
+            <span class="text-[12px] text-(--muted-color)">{$T("widget.common.unsaved")}</span>
+          {/if}
           <div class="flex w-full max-w-80 flex-wrap gap-2">
             <UI.Button
               wrapperClass="min-w-fit flex-1"

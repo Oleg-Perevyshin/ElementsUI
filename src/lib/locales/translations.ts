@@ -144,16 +144,15 @@ const translations = {
   },
   "widget.sensor.mode.pose": { ru: "запись положения", en: "saving position", zh: "记录位置" },
   "widget.sensor.calibrate.stopped": {
-    ru: "Датчик остановлен: включите измерение в настройках датчика",
-    en: "The sensor is stopped: turn measuring on in the sensor settings",
-    zh: "传感器已停止：请在传感器设置中开启测量",
+    ru: "Датчик остановлен: включите его в шапке виджета",
+    en: "The sensor is stopped: turn it on in the widget header",
+    zh: "传感器已停止：请在组件顶部开启",
   },
   "widget.sensor.calibrate.busy": {
     ru: "Датчик занят: дождитесь конца калибровки",
     en: "The sensor is busy: wait for the calibration to finish",
     zh: "传感器忙：请等待校准结束",
   },
-  "sensor.field.poll": { ru: "Частота опроса", en: "Poll rate", zh: "轮询频率" },
   "sensor.field.bandwidth": { ru: "Полоса", en: "Bandwidth", zh: "带宽" },
   "sensor.field.direction": { ru: "Направление", en: "Direction", zh: "方向" },
   "sensor.field.hyst": { ru: "Гистерезис", en: "Hysteresis", zh: "迟滞" },
@@ -162,11 +161,6 @@ const translations = {
   "sensor.opt.zero": { ru: "Ноль здесь", en: "Zero here", zh: "设为零点" },
   "sensor.opt.ccw": { ru: "Против часовой", en: "Counterclockwise", zh: "逆时针" },
   "sensor.opt.cw": { ru: "По часовой", en: "Clockwise", zh: "顺时针" },
-  "sensor.hint.poll": {
-    ru: "Частота самостоятельного опроса, **100-1000 Гц** (для автономного режима). В синхронном контуре (например, FOC 5 кГц) угол читается на частоте контура.\nЧаще - точнее скорость и быстрее отклик\nРеже - меньше нагрузка на процессор",
-    en: "Standalone poll rate, **100-1000 Hz** (for autonomous polling). In a synchronous loop (e.g. 5 kHz FOC) the angle is sampled at the loop rate.\nFaster - more accurate speed and quicker response\nSlower - less CPU load",
-    zh: "独立轮询频率，**100-1000 Hz**（独立模式）。在同步控制环（如 5 kHz FOC）中按控制环频率采样角度。\n越快 - 速度越准、响应越快\n越慢 - 处理器负载越小",
-  },
   "sensor.hint.bandwidth": {
     ru: "Как быстро угол успевает за валом. Чип сглаживает угол внутри себя, полоса - насколько сильно.\n**×1** - сглаживание сильнее всего: угол самый ровный, но при резком разгоне немного отстаёт от вала\n**×2 ... ×128** - во столько раз быстрее угол догоняет вал, но тем сильнее дрожит последний знак\nМедленный вал и точное положение - **×1**\nБыстрые разгоны и высокие обороты, контур регулятора по углу или скорости - **×8** и выше",
     en: "How fast the angle keeps up with the shaft. The chip smooths the angle inside, the bandwidth sets how much.\n**×1** - strongest smoothing: the steadiest angle, but it lags the shaft a little on sharp acceleration\n**×2 ... ×128** - the angle catches up with the shaft that many times faster, but the last digit jitters more\nSlow shaft and accurate position - **×1**\nFast acceleration and high speed, a control loop on angle or speed - **×8** and above",
@@ -183,9 +177,9 @@ const translations = {
     zh: "迟滞窗口：转动小于窗口时角度不变。消除静止时的角度抖动。\n**0°** - 无迟滞\n**0.022°** - 出厂设置",
   },
   "sensor.hint.velFilter": {
-    ru: "Сглаживание скорости в прошивке; подпись - постоянная времени при выбранной частоте опроса (в синхронном контуре сглаживание идёт на частоте контура).\n**Нет** - без задержки, рекомендуется для контура регулятора\nБольше - ровнее показания, но скорость запаздывает",
-    en: "Speed smoothing in the firmware; the label is the time constant at the selected poll rate (in a synchronous loop smoothing runs at the loop rate).\n**None** - no delay, recommended for a control loop\nMore - steadier readings, but the speed lags",
-    zh: "固件中的速度平滑；标签为所选轮询频率下的时间常数（在同步控制环中按控制环频率平滑）。\n**无** - 无延迟，推荐用于控制环\n越大 - 读数越平稳，但速度滞后",
+    ru: "Коэффициент сглаживания скорости в драйвере (EMA `k`): `v = (v_raw + k·v_prev) / (k + 1)`.\n**Нет** - без задержки, рекомендуется для контура регулятора\nБольше - ровнее показания, но скорость сильнее запаздывает",
+    en: "Driver velocity smoothing factor (EMA `k`): `v = (v_raw + k·v_prev) / (k + 1)`.\n**None** - no lag, recommended for control loops\nHigher - smoother readout, more velocity lag",
+    zh: "驱动速度平滑系数（EMA `k`）：`v = (v_raw + k·v_prev) / (k + 1)`。\n**无** - 无延迟，推荐用于控制环\n越大 - 读数越平稳，速度滞后越大",
   },
   "sensor.unit.cycles": { ru: "цикл.", en: "cycles", zh: "周期" },
   "sensor.opt.avg1": { ru: "Нет", en: "None", zh: "无" },
@@ -714,9 +708,9 @@ const translations = {
   },
   "widget.sensor.mount.reset": { ru: "Сбросить", en: "Reset", zh: "重置" },
   "widget.enc.calibrate.confirm": {
-    ru: "Для калибровки устройство само вращает вал с датчиком, несколько десятков оборотов.\nВал должен вращаться свободно: снимите нагрузку и проверьте, что ничего не намотается и не упрётся.",
-    en: "To calibrate, the device spins the shaft with the sensor for several dozen turns.\nThe shaft must turn freely: remove the load and make sure nothing can wind up or hit a stop.",
-    zh: "校准时设备会自行转动带传感器的轴，约几十圈。\n轴必须能自由转动：请卸下负载，并确认没有东西会缠绕或卡住。",
+    ru: "Для калибровки устройство само вращает вал с датчиком, несколько десятков оборотов.\nВал должен вращаться свободно: снимите нагрузку и проверьте, что ничего не намотается и не упрётся.\n! После успешной калибровки потребуется выключить и снова включить питание модуля (программной перезагрузки недостаточно).",
+    en: "To calibrate, the device spins the shaft with the sensor for several dozen turns.\nThe shaft must turn freely: remove the load and make sure nothing can wind up or hit a stop.\n! After successful calibration, you will need to power-cycle the module (a software restart is not enough).",
+    zh: "校准时设备会自行转动带传感器的轴，约几十圈。\n轴必须能自由转动：请卸下负载，并确认没有东西会缠绕或卡住。\n! 校准成功后需要将模块断电再重新上电（仅软件重启不够）。",
   },
 
   "widget.imu.title": { ru: "IMU", en: "IMU", zh: "IMU" },
@@ -774,6 +768,12 @@ const translations = {
   "widget.enc.cal.running": { ru: "идёт", en: "running", zh: "进行中" },
   "widget.enc.cal.failed": { ru: "ошибка", en: "failed", zh: "失败" },
   "widget.enc.cal.success": { ru: "успешно", en: "done", zh: "成功" },
+  "widget.enc.powerCycle": {
+    ru: "Калибровка записана в память энкодера. Выключите и снова включите питание модуля, чтобы поправки вступили в силу (программной перезагрузки недостаточно).",
+    en: "Calibration saved to encoder memory. Power-cycle the module (turn power off and on) for the corrections to take effect (a software restart is not enough).",
+    zh: "校准已写入编码器存储器。请将模块断电再重新上电以使修正生效（仅软件重启不够）。",
+  },
+  "widget.enc.powerCycleShort": { ru: "Перезапуск питания", en: "Power cycle", zh: "重新上电" },
   "widget.enc.calibrating": {
     ru: "Устройство само вращает вал: не трогайте и не нагружайте его. После успеха выключите и включите питание модуля",
     en: "The device turns the shaft itself: do not touch or load it. After success, power the module off and on",
@@ -1103,9 +1103,9 @@ const translations = {
     zh: "校准期间缓慢向各个方向旋转设备",
   },
   "widget.mag.hint.calibrate": {
-    ru: "Калибровка железа рядом с датчиком, до **30 с**.\n**Вращайте устройство во все стороны**: нужно 100 точек\nПо точкам строится эллипсоид: смещение и масштаб каждой оси\nКалибровка не сохраняется, если поворотов мало, поле вне 20-100 мкТл или качество ниже 50%, в журнале будет причина\nПотом датчик возвращается в прежний режим: **стоп**, **измеряет** или **по запросу**",
-    en: "Calibration for metal near the sensor, up to **30 s**.\n**Turn the device in all directions**: 100 points are needed\nAn ellipsoid is fitted to the points: offset and scale of each axis\nThe calibration is not saved if there was too little rotation, the field is outside 20-100 uT or the quality is below 50%, the log tells why\nAfterwards the sensor returns to its previous mode: **stopped**, **measuring** or **on demand**",
-    zh: "校准传感器附近金属的影响，最长 **30 秒**。\n**向各个方向转动设备**：需要 100 个点\n根据这些点拟合椭球：每个轴的偏移和比例\n如果转动不足、磁场超出 20-100 uT 或质量低于 50%，校准不保存，日志中会说明原因\n之后传感器恢复之前的模式：**停止**、**测量中** 或 **按需**",
+    ru: "Калибровка железа рядом с датчиком, до **30 с**.\n**Вращайте устройство во все стороны**: нужно 100 точек\nПо точкам строится эллипсоид: смещение и масштаб каждой оси\nКалибровка не сохраняется, если поворотов мало, поле вне 20-100 мкТл или качество ниже 50%, в журнале будет причина\nПотом датчик возвращается в прежний режим",
+    en: "Calibration for metal near the sensor, up to **30 s**.\n**Turn the device in all directions**: 100 points are needed\nAn ellipsoid is fitted to the points: offset and scale of each axis\nThe calibration is not saved if there was too little rotation, the field is outside 20-100 uT or the quality is below 50%, the log tells why\nAfterwards the sensor returns to its previous mode",
+    zh: "校准传感器附近金属的影响，最长 **30 秒**。\n**向各个方向转动设备**：需要 100 个点\n根据这些点拟合椭球：每个轴的偏移和比例\n如果转动不足、磁场超出 20-100 uT 或质量低于 50%，校准不保存，日志中会说明原因\n之后传感器恢复之前的模式",
   },
 
   "widget.mag.hint.field": {

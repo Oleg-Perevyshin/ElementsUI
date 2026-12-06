@@ -50,33 +50,12 @@ export interface SensorChip {
   enc?: SensorChipPart
 }
 
-/* Режим работы (биты 0-1 Cfg, общие у всех драйверов): выбираются только run, режимы калибровки busy видны, пока драйвер в них */
-const runField = (run: [number, string][], busy: [number, string][]): SensorChipField => ({
-  key: "run",
-  start: 0,
-  end: 1,
-  type: "select",
-  wide: true,
-  noSummary: true,
-  options: [...run, ...busy].map(([value, name]) => ({ value, name: `@${name}` })),
-  available: (value, read) => run.some(([v]) => v === value) || read("run") === value,
-})
-
 /* Варианты числами с единицей: подписи одинаковые на всех языках */
 const opts = (pairs: [number, string][]) => pairs.map(([value, name]) => ({ value, name }))
 /* Варианты словами: имя - ключ перевода sensor.opt.<имя> */
 const words = (pairs: [number, string][]) => pairs.map(([value, name]) => ({ value, name: `@${name}` }))
 /* Частота в Гц подписью: от 1 кГц - в кГц */
 const hz = (value: number) => (value >= 1000 ? `${Number((value / 1000).toFixed(2))} kHz` : `${Number(value.toFixed(4))} Hz`)
-
-/* MT6835: период опроса по коду rate, мс (100, 250, 500, 1000 Гц) */
-const MT6835_PERIOD_MS = [10, 4, 2, 1]
-/* Сглаживание скорости EMA vel = (raw + k*vel) / (k+1): подпись - постоянная времени при текущей частоте опроса */
-const mt6835VelFilter = (k: number, read: SensorChipRead) => {
-  if (k === 0) return "@none"
-  const period = MT6835_PERIOD_MS[read("poll") ?? 3] ?? 1
-  return `${Number((-period / Math.log(k / (k + 1))).toFixed(1))} ms`
-}
 
 /* ICM42688: ODR по коду регистра ACCEL_ODR/GYRO_ODR, Гц; варианты от быстрых к медленным */
 const ICM42688_ODR_HZ: Record<number, number> = {
@@ -169,19 +148,7 @@ export const SENSOR_CHIPS: SensorChip[] = [
       sections: [
         {
           name: "common",
-          fields: [
-            runField(
-              [
-                [0, "stop"],
-                [1, "measure"],
-              ],
-              [
-                [2, "calibrate"],
-                [3, "pose"],
-              ],
-            ),
-            { key: "temp", start: 2, end: 2, type: "switch" },
-          ],
+          fields: [{ key: "temp", start: 2, end: 2, type: "switch" }],
         },
         {
           name: "accel",
@@ -224,7 +191,7 @@ export const SENSOR_CHIPS: SensorChip[] = [
               available: icm42688LpfAvailable(true),
               format: icm42688LpfName(true),
             },
-            { key: "lpfOrder", start: 14, end: 15, type: "select", options: LPF_ORDER, visible: icm42688OrderShown(true) },
+            { key: "lpfOrder", start: 14, end: 15, type: "select", buttons: true, options: LPF_ORDER, visible: icm42688OrderShown(true) },
           ],
         },
         {
@@ -277,7 +244,7 @@ export const SENSOR_CHIPS: SensorChip[] = [
               available: icm42688LpfAvailable(false),
               format: icm42688LpfName(false),
             },
-            { key: "lpfOrder", start: 27, end: 28, type: "select", options: LPF_ORDER, visible: icm42688OrderShown(false) },
+            { key: "lpfOrder", start: 27, end: 28, type: "select", buttons: true, options: LPF_ORDER, visible: icm42688OrderShown(false) },
           ],
         },
       ],
@@ -287,35 +254,15 @@ export const SENSOR_CHIPS: SensorChip[] = [
     id: "RM3100",
     name: "RM3100",
     mag: {
-      factory: 238997,
+      /* Измерять, ~18 Гц, 150 циклов (биты: 0-1 mode, 2-5 rate, 6-7 cycles; CB_ResetConfig драйвера = 85) */
+      factory: 85,
       busyModes: [2],
       sections: [
         {
           name: "common",
           fields: [
-            runField(
-              [
-                [0, "stop"],
-                [1, "measure"],
-                [3, "onDemand"],
-              ],
-              [[2, "calibrate"]],
-            ),
-          ],
-        },
-        {
-          name: "axes",
-          fields: [
-            { key: "axisX", start: 15, end: 15, type: "switch", short: "X" },
-            { key: "axisY", start: 16, end: 16, type: "switch", short: "Y" },
-            { key: "axisZ", start: 17, end: 17, type: "switch", short: "Z" },
-          ],
-        },
-        {
-          name: "common",
-          fields: [
             {
-              /* Частота 1.2-37 Гц: при любых циклах (до 400) и осях замер успевает за период */
+              /* Частота непрерывного измерения CMM 1.2-37 Гц: скрывается при mode="onDemand" в WidgetMag */
               key: "rate",
               start: 2,
               end: 5,
@@ -330,16 +277,17 @@ export const SENSOR_CHIPS: SensorChip[] = [
               ]),
             },
             {
+              /* Циклы измерения на ось: 0 = 50, 1 = 150 (заводское), 2 = 300 */
               key: "cycles",
               start: 6,
-              end: 14,
+              end: 7,
               type: "select",
               unit: true,
               buttons: true,
               options: words([
-                [50, "cycles50"],
-                [150, "cycles150"],
-                [300, "cycles300"],
+                [0, "cycles50"],
+                [1, "cycles150"],
+                [2, "cycles300"],
               ]),
             },
           ],
@@ -351,27 +299,17 @@ export const SENSOR_CHIPS: SensorChip[] = [
     id: "MT6835",
     name: "MT6835",
     enc: {
-      /* Измерять 1 кГц, полоса базовая, против часовой, гистерезис 0.022°, без сглаживания, ноль 0 (CB_ResetConfig драйвера) */
-      factory: 13,
+      /* Измерять, полоса базовая, против часовой, гистерезис 0.022°, без сглаживания, ноль 0 (CB_ResetConfig драйвера) */
+      factory: 1,
       busyModes: [2, 3],
       sections: [
         {
           name: "common",
           fields: [
-            runField(
-              [
-                [0, "stop"],
-                [1, "measure"],
-              ],
-              [
-                [2, "calibrate"],
-                [3, "zero"],
-              ],
-            ),
             {
               key: "direction",
-              start: 7,
-              end: 7,
+              start: 5,
+              end: 5,
               type: "select",
               buttons: true,
               brief: true,
@@ -380,30 +318,13 @@ export const SENSOR_CHIPS: SensorChip[] = [
                 [1, "cw"],
               ]),
             },
-          ],
-        },
-        {
-          name: "common",
-          fields: [
-            {
-              key: "poll",
-              start: 2,
-              end: 3,
-              type: "select",
-              brief: true,
-              options: opts([
-                [3, "1 kHz"],
-                [2, "500 Hz"],
-                [1, "250 Hz"],
-                [0, "100 Hz"],
-              ]),
-            },
             {
               /* BW[2:0] (0x011): базовая полоса - меньше шум, ×128 - быстрее отклик */
               key: "bandwidth",
-              start: 4,
-              end: 6,
+              start: 2,
+              end: 4,
               type: "select",
+              brief: true,
               options: opts([
                 [0, "×1"],
                 [1, "×2"],
@@ -418,9 +339,10 @@ export const SENSOR_CHIPS: SensorChip[] = [
             {
               /* HYST[2:0] (0x00D): варианты по возрастанию окна, коды не по порядку */
               key: "hyst",
-              start: 8,
-              end: 10,
+              start: 6,
+              end: 8,
               type: "select",
+              brief: true,
               options: opts([
                 [4, "0°"],
                 [5, "0.003°"],
@@ -433,12 +355,12 @@ export const SENSOR_CHIPS: SensorChip[] = [
               ]),
             },
             {
+              /* Сглаживание скорости EMA: vel = (raw + k*vel) / (k+1); частоту опроса задаёт приложение */
               key: "velFilter",
-              start: 11,
-              end: 14,
+              start: 9,
+              end: 12,
               type: "select",
-              format: mt6835VelFilter,
-              options: [0, 1, 2, 4, 8, 15].map((value) => ({ value, name: String(value) })),
+              options: [{ value: 0, name: "@none" }, ...[1, 2, 4, 8, 15].map((value) => ({ value, name: `×${value}` }))],
             },
           ],
         },

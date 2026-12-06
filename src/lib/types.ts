@@ -387,7 +387,7 @@ export interface IInputProps {
   maxlength?: number
   textareaRows?: number
   placeholder?: string
-  number?: { minNum?: number; maxNum?: number; step?: number }
+  number?: { minNum?: number; maxNum?: number; step?: number; decimals?: number }
   help?: {
     info?: string
     copyButton?: boolean
@@ -1054,6 +1054,8 @@ export interface IWidgetMagProps {
   persistKey?: string
   /* Микросхема из справочника sensorChips.ts (SENSOR_CHIPS): её поля Cfg - блок «Настройки датчика»; нет - только показания и калибровка */
   chip?: string
+  /* Режим работы датчика в прошивке: "continuous" - непрерывный (CMM, показывает частоту), "onDemand" - по запросу (частота скрыта) */
+  mode?: "continuous" | "onDemand"
   /* Новое слово Cfg из настроек датчика; без колбэка настройки только для просмотра */
   onSaveCfg?: (cfg: number) => void
   /* Новые углы привязки осей магнитометра к корпусу, градусы */
@@ -1064,7 +1066,7 @@ export interface IWidgetMagProps {
   onRefresh?: () => void
 }
 
-/* Угол и скорость энкодера, ноль и автокалибровка; группа ENC по умолчанию, режим - биты 0-1 Cfg, ноль - биты 15-26 */
+/* Угол и скорость энкодера, ноль и автокалибровка; группа ENC по умолчанию, режим - биты 0-1 Cfg, ноль - биты 13-24 */
 export interface IWidgetEncoderProps {
   /* Префикс группы энкодера, по умолчанию "ENC" */
   id?: string

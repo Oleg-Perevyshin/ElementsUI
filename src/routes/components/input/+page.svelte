@@ -83,6 +83,10 @@
         help={{ info: "Информационная подсказка" }}
         onUpdate={(value) => (inputNumber = value as number)}
       />
+      <div class="flex gap-2">
+        <Input wrapperClass="!w-36" label={{ name: "Vsup (readonly, 2 зн.)" }} value={11.9000005722} type="number" number={{ decimals: 2 }} readonly />
+        <Input wrapperClass="!w-36" label={{ name: "VDiv (editable, 2 зн.)" }} value={17.9696960449} type="number" number={{ step: 0.01, decimals: 2 }} />
+      </div>
       <Input wrapperClass="w-100" bind:value={inputString} type="password" maxlength={20} />
       <Input
         wrapperClass="w-150"

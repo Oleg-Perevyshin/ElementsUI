@@ -1,6 +1,6 @@
 <!-- $lib/Input/Input.svelte - радиус 10, высота 32 (h-8), кольцо фокуса. onInput - каждый ввод, onUpdate - принятое значение (Enter, уход из поля, счётчик). error - ошибка от приложения, fill - text-area с подписью на всю высоту родителя, focus() - фокус извне через bind:this -->
 <script lang="ts">
-  import { roundToClean } from "../number"
+  import { roundToClean, stepDecimals } from "../number"
   import { T } from "../locales/i18n"
   import type { IInputProps } from "../types"
   import { twMerge } from "tailwind-merge"
@@ -38,8 +38,16 @@
   const uid = $props.id()
   let showPassword = $state(false)
   let isCopied = $state(false)
+  let focused = $state(false)
+  let draft = $state("")
 
   const isNumeric = $derived(type === "number" || type === "bitMode")
+  /* Знаки после запятой: явные number.decimals (0..10), иначе авто - до 5 знаков или точность шага */
+  const decimals = $derived(
+    typeof number.decimals === "number" && Number.isFinite(number.decimals) ? Math.max(0, Math.min(10, Math.trunc(number.decimals))) : undefined,
+  )
+  const commitDigits = $derived(type === "bitMode" ? 0 : (decimals ?? Math.max(5, stepDecimals(number.step))))
+  const allowDecimal = $derived(type === "number" && (decimals !== undefined ? decimals > 0 : !Number.isInteger(number.step ?? 1)))
   const pattern = $derived.by(() => {
     const source = help.regExp
     if (!source) return undefined
@@ -62,6 +70,16 @@
     if (autofocus) ref?.focus()
   })
 
+  /* Отображение числа без хвоста float32/float64; у readonly с явным decimals - фиксированное число знаков */
+  const formatNumeric = (raw: unknown): string => {
+    if (raw === undefined || raw === null || raw === "") return ""
+    const num = typeof raw === "number" ? raw : Number(raw)
+    if (!Number.isFinite(num)) return String(raw)
+    if (type === "bitMode") return String(Math.trunc(num))
+    const clean = roundToClean(num, commitDigits)
+    return readonly && decimals !== undefined ? clean.toFixed(decimals) : String(clean)
+  }
+
   /* Число зажимается в пределы и округляется; не число - null */
   const toNumber = (raw: unknown): number | null => {
     let num = typeof raw === "string" ? parseFloat(raw.replace(",", ".")) : Number(raw)
@@ -69,15 +87,19 @@
     if (type === "bitMode") num = Math.trunc(num)
     if (typeof number.minNum === "number") num = Math.max(num, number.minNum)
     if (typeof number.maxNum === "number") num = Math.min(num, number.maxNum)
-    return roundToClean(num, 5)
+    return roundToClean(num, commitDigits)
   }
 
   /* Неверный ввод наружу не уходит: в приложении остаётся последнее верное значение, поле подсвечивает ошибку */
   const commit = (raw: string | number) => {
     if (isNumeric) {
       const num = toNumber(raw)
-      if (num === null) return
+      if (num === null) {
+        if (focused) draft = formatNumeric(value)
+        return
+      }
       value = num
+      if (focused) draft = formatNumeric(num)
       onUpdate?.(num)
     } else if (isValid) onUpdate?.(String(raw))
   }
@@ -86,7 +108,7 @@
   const stepBy = (direction: 1 | -1) => commit(Number(value ?? number.minNum ?? 0) + direction * (number.step || 1))
 
   const onkeydown = (event: KeyboardEvent) => {
-    if (type === "number" && Number.isInteger(number.step ?? 1) && event.key === ".") event.preventDefault()
+    if (type === "number" && !allowDecimal && (event.key === "." || event.key === ",")) event.preventDefault()
   }
 
   /* Мастер-цвет поля: рамка и лёгкий фон цветом роли */
@@ -143,26 +165,53 @@
         aria-describedby={errorText ? errorId : undefined}
         oninput={(event) => onInput?.(event.currentTarget.value)}
         onchange={(event) => commit(event.currentTarget.value)}></textarea>
-    {:else}
+    {:else if isNumeric}
       <input
         id={uid}
         bind:this={ref}
-        bind:value
+        value={focused && !readonly && !disabled ? draft : formatNumeric(value)}
         class={twMerge(fieldBase, `h-8 ${padRight}`, componentClass)}
-        type={type === "number" ? "number" : type === "password" && !showPassword ? "password" : "text"}
+        type={type === "number" ? "number" : "text"}
         {placeholder}
         {disabled}
         {maxlength}
         {readonly}
         min={type === "number" ? number.minNum : undefined}
         max={type === "number" ? number.maxNum : undefined}
-        step={type === "number" ? number.step : undefined}
+        step={type === "number" ? (allowDecimal && Number.isInteger(number.step ?? 1) ? "any" : number.step) : undefined}
+        autocomplete={help.autocomplete}
+        aria-invalid={!!errorText}
+        aria-describedby={errorText ? errorId : undefined}
+        onfocus={() => {
+          focused = true
+          draft = formatNumeric(value)
+        }}
+        onblur={() => {
+          focused = false
+        }}
+        oninput={(event) => {
+          draft = event.currentTarget.value
+          onInput?.(draft)
+        }}
+        onchange={(event) => commit(event.currentTarget.value)}
+        {onkeydown}
+      />
+    {:else}
+      <input
+        id={uid}
+        bind:this={ref}
+        bind:value
+        class={twMerge(fieldBase, `h-8 ${padRight}`, componentClass)}
+        type={type === "password" && !showPassword ? "password" : "text"}
+        {placeholder}
+        {disabled}
+        {maxlength}
+        {readonly}
         autocomplete={help.autocomplete}
         aria-invalid={!!errorText}
         aria-describedby={errorText ? errorId : undefined}
         oninput={(event) => onInput?.(event.currentTarget.value)}
         onchange={(event) => commit(event.currentTarget.value)}
-        {onkeydown}
       />
     {/if}
 
@@ -175,7 +224,7 @@
             type="button"
             class="{iconButton} hover:bg-(--container-color) [&_svg]:size-(--icon-size)"
             onclick={async () => {
-              isCopied = await copyText(String(value ?? ""))
+              isCopied = await copyText(isNumeric ? formatNumeric(value) : String(value ?? ""))
               setTimeout(() => (isCopied = false), 1000)
             }}
             aria-label={$T("ui.copy_text")}

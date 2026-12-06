@@ -130,8 +130,9 @@
     {#snippet right(narrow: boolean)}
       <div use:hint={{ text: $T("widget.info.hint.restart"), enabled: $hints }}>
         <UI.Button
-          wrapperClass="w-auto"
-          componentClass={narrow ? "p-1.5" : "px-3"}
+          wrapperClass="w-auto shrink-0"
+          componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
+          variant="primary"
           content={narrow
             ? { icon: RestartIcon, info: { text: $T("widget.info.restart"), side: "left" } }
             : { icon: RestartIcon, name: $T("widget.info.restart") }}
@@ -269,6 +270,7 @@
             {#if shown.has("Mode")}
               <div use:hint={{ text: $T("widget.info.hint.mode"), enabled: $hints }}>
                 <UI.Select
+                  type="buttons"
                   label={{ name: $T("widget.info.mode") }}
                   options={MODES}
                   value={Number(info.Mode)}

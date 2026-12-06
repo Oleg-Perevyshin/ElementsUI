@@ -143,12 +143,22 @@
           onUpdate={(align) => edit.set("componentClass", twMerge(properties.componentClass, align))}
         />
       {/if}
-    {:else if properties.type === "number" && !properties.readonly && !properties.disabled}
-      <CommonSnippets
-        snippet="MinMaxStep"
-        initialValue={{ number: properties.number, onUpdate: (number: IInputProps["number"]) => edit.set("number", number) }}
-        {component}
-        {onPropertyChange}
+    {:else if properties.type === "number"}
+      {#if !properties.readonly && !properties.disabled}
+        <CommonSnippets
+          snippet="MinMaxStep"
+          initialValue={{ number: properties.number, onUpdate: (number: IInputProps["number"]) => edit.set("number", number) }}
+          {component}
+          {onPropertyChange}
+        />
+      {/if}
+      <UI.Select
+        label={{ name: $T("constructor.props.decimals") }}
+        help={{ info: $T("constructor.props.decimals.info") }}
+        options={$optionsStore.INPUT_DECIMALS_OPTIONS}
+        type="buttons"
+        value={properties.number?.decimals ?? -1}
+        onUpdate={(value) => edit.patch("number", { decimals: value < 0 ? undefined : value })}
       />
     {:else if properties.type === "bitMode"}
       <UI.Slider

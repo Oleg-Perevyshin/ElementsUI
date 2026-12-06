@@ -41,6 +41,18 @@
       value={component.properties.chip ?? ""}
       onUpdate={(value) => edit.set("chip", (value as string) || undefined)}
     />
+    <!-- Режим работы в прошивке: непрерывный CMM (показывает частоту) или по запросу (скрывает частоту) -->
+    <UI.Select
+      type="buttons"
+      label={{ name: $T("widget.mag.mode") }}
+      help={{ info: $T("widget.mag.mode.info") }}
+      options={[
+        { id: "mag-mode-continuous", name: $T("widget.mag.mode.continuous"), value: "continuous" },
+        { id: "mag-mode-onDemand", name: $T("widget.mag.mode.onDemand"), value: "onDemand" },
+      ]}
+      value={component.properties.mode ?? "continuous"}
+      onUpdate={(value) => edit.set("mode", value === "onDemand" ? "onDemand" : undefined)}
+    />
     <CommonSnippets snippet="Accent" {component} {onPropertyChange} />
   </PropsGroup>
 </div>

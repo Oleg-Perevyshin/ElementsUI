@@ -1,10 +1,8 @@
-<!-- $lib/SensorSettings.svelte - настройки микросхемы датчика в WidgetIMU, WidgetMag и WidgetEncoder: поля слова Cfg по описанию из sensorChips.ts (списки и переключатели), сворачиваемый раздел со сводкой в шапке. Раздел common идёт без заголовка, режим узла (gate) - первым полем строки узла, выключен - остальные поля скрыты; раздел из одних переключателей (оси) - одна группа кнопок рядом с полями предыдущего раздела. Правки локальные до «Сохранить»; биты, которых нет в описании, не меняются. Режим работы (биты 0-1) - поле run: калибровку оно не запускает, а пока драйвер калибрует (busyModes) или виджет занят калибровкой (locked), всё недоступно. «По умолчанию» - заводское слово микросхемы с текущим режимом -->
+<!-- $lib/SensorSettings.svelte - настройки микросхемы датчика в WidgetIMU, WidgetMag и WidgetEncoder: поля слова Cfg по описанию из sensorChips.ts (списки и переключатели), открытая карточка. Общие переключатели из раздела common выносятся в строку заголовка карточки, режим узла (gate) - первым полем строки узла (выключен - остальные поля скрыты). Правки локальные до «Сохранить»; биты, которых нет в описании, не меняются. Пока драйвер калибрует (busyModes) или виджет занят (locked), всё недоступно. «По умолчанию» - заводское слово микросхемы с текущим режимом -->
 <script lang="ts">
-  import type { Snippet } from "svelte"
   import { untrack } from "svelte"
   import * as UI from "."
   import { T } from "./locales/i18n"
-  import SectionHead from "./SectionHead.svelte"
   import { hint } from "./hints"
   import { bitFieldGet, bitFieldSet } from "./bitField"
   import type { SensorChipField, SensorChipPart, SensorChipRead, SensorChipSection } from "./sensorChips"
@@ -20,7 +18,7 @@
     onSave,
     hints = false,
     locked = false,
-    children,
+    hideFields = [],
   }: {
     part: SensorChipPart
     cfg: unknown
@@ -30,10 +28,10 @@
     hints?: boolean
     /* Виджет занят калибровкой или записью положения: настройки только для просмотра */
     locked?: boolean
-    children?: Snippet
+    /* Ключи полей Cfg, которые не применимы в текущем режиме виджета (например, rate для onDemand) */
+    hideFields?: string[]
   } = $props()
 
-  let open = $state(false)
   const incoming = $derived(cfg === undefined || cfg === null || cfg === "" ? undefined : Number(cfg) >>> 0)
   /* Правки локальные: новое слово с устройства подхватывается, только пока правок нет */
   let word = $state(untrack(() => incoming))
@@ -86,15 +84,17 @@
         }
     return next
   }
-  /* Поле показывается, если visible не запрещает */
-  const shown = (item: Item) => item.kind === "flags" || !item.field.visible || item.field.visible(readerOf(item.section))
+  /* Поле показывается, если не скрыто пропсом hideFields и visible не запрещает */
+  const shown = (item: Item) =>
+    item.kind === "flags" || (!hideFields.includes(item.field.key) && (!item.field.visible || item.field.visible(readerOf(item.section))))
   /* Варианты списка, допустимые при текущих значениях других полей */
   const choices = (field: Extract<SensorChipField, { type: "select" }>, section: SensorChipSection) =>
     field.available ? field.options.filter((o) => field.available!(o.value, readerOf(section))) : field.options
   /* Подпись варианта: @имя - перевод sensor.opt.<имя>, иначе как есть (числа с единицами) */
   const optionName = (name: string) => (name.startsWith("@") ? $T(`sensor.opt.${name.slice(1)}`) : name)
   type Select = Extract<SensorChipField, { type: "select" }>
-  const field = (section: SensorChipSection, field: SensorChipField): Item => ({
+  type FieldItem = Extract<Item, { kind: "field" }>
+  const field = (section: SensorChipSection, field: SensorChipField): FieldItem => ({
     kind: "field",
     id: `${section.name}-${field.key}`,
     label: `sensor.field.${field.key}`,
@@ -104,10 +104,18 @@
   /* Подпись варианта списка: format по другим полям или имя варианта; @имя - перевод */
   const choiceName = (field: Select, section: SensorChipSection, value: number) =>
     optionName(field.format ? field.format(value, readerOf(section)) : (field.options.find((o) => o.value === value)?.name ?? String(value)))
+  /* Одиночные переключатели из раздела common (например, «Термометр» у IMU) выносятся в строку заголовка карточки */
+  const headerSwitches = $derived(
+    part.sections
+      .filter((section) => section.name === "common" && section.fields.length > 0 && section.fields.every((f) => f.type === "switch"))
+      .flatMap((section) => section.fields.map((item) => field(section, item)))
+      .filter((item): item is FieldItem & { field: Switch } => item.field.type === "switch" && shown(item)),
+  )
   /* Группы сетки: заголовок - имя раздела (у common нет); gate - режим узла (gate: true), выключен - видно только его; раздел из одних переключателей - кнопки в группе предыдущего раздела */
   const groups = $derived.by(() => {
     const out: { title?: string; gate?: Select; items: Item[] }[] = []
     for (const section of part.sections) {
+      if (section.name === "common" && section.fields.length > 0 && section.fields.every((f) => f.type === "switch")) continue
       const switches = section.fields.filter((field): field is Switch => field.type === "switch")
       if (section.fields.length > 1 && switches.length === section.fields.length) {
         const item: Item = { kind: "flags", name: section.name, fields: switches }
@@ -118,10 +126,7 @@
       const title = section.name === "common" ? undefined : section.name
       const gate = section.fields.find((f): f is Select => f.type === "select" && !!f.gate)
       const items = section.fields.map((item) => field(section, item))
-      /* Раздел без заголовка после группы без заголовка (оси, потом общие) - в ту же группу */
-      const last = out[out.length - 1]
-      if (!title && !gate && last && !last.title && !last.gate) last.items.push(...items)
-      else out.push({ title, gate, items })
+      out.push({ title, gate, items })
     }
     return out
   })
@@ -132,43 +137,25 @@
     group.items.filter((item) => shown(item) && (!isOff(group) || (item.kind === "field" && item.field === group.gate)))
   /* Подсказка поля: группа кнопок - по имени раздела, остальное - по ключу поля */
   const hintText = (item: Item) => $T(item.kind === "flags" ? `sensor.hint.${item.name}` : `sensor.hint.${item.field.key}`)
-  /* Ширина ячейки поля: списки постоянной ширины, кнопки - шире, но не шире виджета (на узком месте сжимаются или становятся списком), переключатель по подписи */
-  const cellClass = (item: Item) =>
-    item.kind === "flags"
-      ? "w-28 shrink-0"
-      : item.field.type === "switch"
-        ? "shrink-0"
-        : item.field.type === "select" && item.field.buttons
-          ? "w-72 max-w-full shrink-0"
-          : item.field.type === "select" && item.field.wide
-            ? "w-40 shrink-0"
-            : "w-28 shrink-0"
+  const isButtons = (item: Item) => item.kind === "field" && item.field.type === "select" && !!item.field.buttons
+  /* Ровная адаптивная сетка по составу видимых полей строки */
+  const gridClass = (items: Item[]) => {
+    const n = items.length
+    if (n <= 1) return "grid grid-cols-1 @[420px]:grid-cols-2"
+    if (n === 2) {
+      const b0 = isButtons(items[0])
+      const b1 = isButtons(items[1])
+      if (b0 && !b1) return "grid grid-cols-1 @[460px]:grid-cols-[2fr_1fr]"
+      if (!b0 && b1) return "grid grid-cols-1 @[460px]:grid-cols-[1fr_2fr]"
+      return "grid grid-cols-1 @[460px]:grid-cols-2"
+    }
+    if (n === 3) return "grid grid-cols-1 @[400px]:grid-cols-3"
+    if (n === 4) return isButtons(items[0]) ? "grid grid-cols-3 @[600px]:grid-cols-[2fr_1fr_1fr_1fr]" : "grid grid-cols-2 @[460px]:grid-cols-4"
+    return "grid grid-cols-2 @[460px]:grid-cols-3 @[620px]:grid-cols-5"
+  }
+  const itemSpanClass = (items: Item[], index: number) => (items.length === 4 && index === 0 && isButtons(items[0]) ? "col-span-3 @[600px]:col-span-1" : "")
   const flagsOn = (fields: Switch[]) => fields.filter((field) => get(field) === 1).map((field) => field.key)
   const flagsSet = (fields: Switch[], keys: string[]) => fields.forEach((field) => set(field, keys.includes(field.key) ? 1 : 0))
-  /* Сводка в шапке: поля brief (нет ни одного - все списки и числа с единицей) и группы кнопок; раздел с заголовком - короткое имя и значения, выключенный - «выкл.» */
-  const anyBrief = $derived(part.sections.some((section) => section.fields.some((field) => field.type !== "switch" && field.brief)))
-  const itemText = (item: Item) => {
-    if (item.kind === "flags") {
-      const on = item.fields.filter((field) => get(field) === 1).map((field) => field.short ?? field.key)
-      return `${$T(`sensor.section.${item.name}`)} ${on.length ? on.join(" ") : "-"}`
-    }
-    const { field } = item
-    const value = get(field)
-    if (value === undefined || field.type === "switch" || field.noSummary || (anyBrief && !field.brief)) return undefined
-    return field.unit ? `${value} ${$T(`sensor.unit.${field.key}`)}` : choiceName(field, item.section, value)
-  }
-  const summary = $derived(
-    groups
-      .flatMap((group) => {
-        const short = group.title ? $T(`sensor.short.${group.title}`) : ""
-        if (isOff(group)) return [`${short} ${$T("sensor.off")}`]
-        const texts = visibleItems(group)
-          .map(itemText)
-          .filter((text): text is string => !!text)
-        return group.title && texts.length ? [`${short} ${texts.join(", ")}`] : texts
-      })
-      .join(" · "),
-  )
 
   const save = () => {
     if (!onSave || word === undefined) return
@@ -181,81 +168,102 @@
   }
 </script>
 
-<div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
-  <div class="px-3 py-2" use:hint={{ text: $T("sensor.hint.settings"), enabled: hints }}><SectionHead title={$T("sensor.settings")} {summary} bind:open /></div>
-  {#if open}
-    <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3">
-      {#each groups as group, index (index)}
-        <div class="flex flex-col gap-2">
-          <!-- Поля плотно слева постоянной ширины (подпись целиком в одну строку), лишние уходят в следующий ряд; у выключенного узла - только режим -->
-          {#if group.title}<span class="text-[12px] font-semibold text-(--muted-color)">{$T(`sensor.section.${group.title}`)}</span>{/if}
-          <div class="flex flex-wrap items-end gap-x-3 gap-y-2">
-            {#each visibleItems(group) as item (item.kind === "flags" ? `flags-${item.name}` : item.id)}
-              <div class={cellClass(item)} use:hint={{ text: hintText(item), enabled: hints }}>
-                {#if item.kind === "flags"}
-                  <UI.Select
-                    type="buttons"
-                    multiSelect
-                    label={{ name: $T(`sensor.section.${item.name}`) }}
-                    options={item.fields.map((field) => ({ id: `${item.name}-${field.key}`, name: field.short ?? field.key, value: field.key }))}
-                    value={flagsOn(item.fields)}
-                    disabled={readOnly}
-                    onUpdate={(value) => flagsSet(item.fields, value as string[])}
-                  />
-                {:else if item.field.type === "switch"}
-                  {@const field = item.field}
-                  <UI.Switch
-                    type="horizontal"
-                    label={{ name: $T(item.label) }}
-                    value={get(field) ?? 0}
-                    disabled={readOnly}
-                    onUpdate={(value) => set(field, value ? 1 : 0)}
-                  />
-                {:else if item.field.type === "select"}
-                  {@const field = item.field}
-                  <UI.Select
-                    type={field.buttons ? "buttons" : "select"}
-                    label={{ name: $T(item.label) }}
-                    options={choices(field, item.section).map((o) => ({
-                      id: `${field.key}-${o.value}`,
-                      name: choiceName(field, item.section, o.value),
-                      value: o.value,
-                    }))}
-                    value={get(field)}
-                    disabled={readOnly || !!field.locked?.(readerOf(item.section))}
-                    onUpdate={(value) => set(field, value)}
-                  />
-                {/if}
-              </div>
-            {/each}
-          </div>
-        </div>
-      {/each}
-
-      {@render children?.()}
-
-      {#if onSave}
-        <div class="flex flex-col items-center gap-2">
-          <span class="text-[12px] text-(--muted-color) {busy || isDirty ? '' : 'invisible'}">{$T(busy ? "sensor.busy" : "widget.common.unsaved")}</span>
-          <div class="flex w-full max-w-80 flex-wrap gap-2">
-            <UI.Button
-              wrapperClass="min-w-fit flex-1"
-              componentClass="px-2 whitespace-nowrap"
-              content={{ name: $T("sensor.default") }}
+<div
+  class="flex flex-col gap-3 rounded-[10px] border border-(--hairline-color) bg-(--back-color) p-3"
+  use:hint={{ text: $T("sensor.hint.settings"), enabled: hints }}
+>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <span class="text-[13px] font-semibold">{$T("sensor.settings")}</span>
+    {#if headerSwitches.length}
+      <div class="flex flex-wrap items-center gap-3">
+        {#each headerSwitches as item (item.id)}
+          <div class="flex items-center gap-2" use:hint={{ text: hintText(item), enabled: hints }}>
+            <span class="text-[12px] font-medium text-(--muted-color)">{$T(item.label)}</span>
+            <UI.Switch
+              type="horizontal"
+              wrapperClass="w-auto"
+              height="1.375rem"
+              value={get(item.field) ?? 0}
               disabled={readOnly}
-              onClick={reset}
-            />
-            <UI.Button
-              wrapperClass="min-w-fit flex-1"
-              componentClass="px-2 whitespace-nowrap"
-              variant="primary"
-              content={{ name: $T("widget.common.save") }}
-              disabled={readOnly || !isDirty}
-              onClick={save}
+              onUpdate={(value) => set(item.field, value ? 1 : 0)}
             />
           </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  {#each groups as group, index (index)}
+    {@const items = visibleItems(group)}
+    {#if items.length}
+      <div class="flex flex-col gap-2">
+        {#if group.title}<span class="text-[12px] font-semibold text-(--muted-color)">{$T(`sensor.section.${group.title}`)}</span>{/if}
+        <div class="{gridClass(items)} items-end gap-x-3 gap-y-2">
+          {#each items as item, idx (item.kind === "flags" ? `flags-${item.name}` : item.id)}
+            <div class="min-w-0 {itemSpanClass(items, idx)}" use:hint={{ text: hintText(item), enabled: hints }}>
+              {#if item.kind === "flags"}
+                <UI.Select
+                  type="buttons"
+                  multiSelect
+                  label={{ name: $T(`sensor.section.${item.name}`) }}
+                  options={item.fields.map((field) => ({ id: `${item.name}-${field.key}`, name: field.short ?? field.key, value: field.key }))}
+                  value={flagsOn(item.fields)}
+                  disabled={readOnly}
+                  onUpdate={(value) => flagsSet(item.fields, value as string[])}
+                />
+              {:else if item.field.type === "switch"}
+                {@const field = item.field}
+                <UI.Switch
+                  type="horizontal"
+                  label={{ name: $T(item.label) }}
+                  value={get(field) ?? 0}
+                  disabled={readOnly}
+                  onUpdate={(value) => set(field, value ? 1 : 0)}
+                />
+              {:else if item.field.type === "select"}
+                {@const field = item.field}
+                {@const opts = choices(field, item.section).map((o) => ({
+                  id: `${field.key}-${o.value}`,
+                  name: choiceName(field, item.section, o.value),
+                  value: o.value,
+                }))}
+                <UI.Select
+                  type={field.buttons || opts.length <= 4 ? "buttons" : "select"}
+                  label={{ name: $T(item.label) }}
+                  options={opts}
+                  value={get(field)}
+                  disabled={readOnly || !!field.locked?.(readerOf(item.section))}
+                  onUpdate={(value) => set(field, value)}
+                />
+              {/if}
+            </div>
+          {/each}
         </div>
+      </div>
+    {/if}
+  {/each}
+
+  {#if onSave}
+    <div class="flex flex-col items-center gap-2">
+      {#if busy || isDirty}
+        <span class="text-[12px] text-(--muted-color)">{$T(busy ? "sensor.busy" : "widget.common.unsaved")}</span>
       {/if}
+      <div class="flex w-full max-w-80 flex-wrap gap-2">
+        <UI.Button
+          wrapperClass="min-w-fit flex-1"
+          componentClass="px-2 whitespace-nowrap"
+          content={{ name: $T("sensor.default") }}
+          disabled={readOnly}
+          onClick={reset}
+        />
+        <UI.Button
+          wrapperClass="min-w-fit flex-1"
+          componentClass="px-2 whitespace-nowrap"
+          variant="primary"
+          content={{ name: $T("widget.common.save") }}
+          disabled={readOnly || !isDirty}
+          onClick={save}
+        />
+      </div>
     </div>
   {/if}
 </div>

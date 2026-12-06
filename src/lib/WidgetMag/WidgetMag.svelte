@@ -1,12 +1,12 @@
-<!-- $lib/WidgetMag/WidgetMag.svelte - смарт-виджет магнитометра любого драйвера: поле по осям и его модуль надписями, качество калибровки, режим датчика и калибровка. Договор с прошивкой - ключи группы (MAGF): CX..CZ (мкТл), CQ (0..100%) и биты 0-1 Cfg (0 стоп, 1 измерять, 2 калибровать, 3 по запросу). Ничего не знает про транспорт - value/onCalibrate/onRefresh -->
+<!-- $lib/WidgetMag/WidgetMag.svelte - смарт-виджет магнитометра любого драйвера: поле по осям и его модуль надписями, качество калибровки, включение и калибровка в шапке. Договор с прошивкой - ключи группы (MAGF): CX..CZ (мкТл), CQ (0..100%) и биты 0-1 Cfg (0 стоп, 1 измерять, 2 калибровать). Режим работы в прошивке (continuous / onDemand) задаётся пропсом mode -->
 <script lang="ts">
   import { untrack } from "svelte"
   import { slide } from "svelte/transition"
   import { twMerge } from "tailwind-merge"
   import { T } from "../locales/i18n"
   import type { IWidgetMagProps } from "../types"
-  import { sensorCalibrateCfg, sensorMode } from "../gui"
-  import WidgetHeader from "../WidgetHeader.svelte"
+  import { SENSOR_MODE, sensorCalibrateCfg, sensorMode } from "../gui"
+  import { bitFieldSet } from "../bitField"
   import SensorReadout from "../SensorReadout.svelte"
   import SensorCalibrate from "../SensorCalibrate.svelte"
   import SensorSettings from "../SensorSettings.svelte"
@@ -23,6 +23,7 @@
     label = {},
     value = {},
     chip,
+    mode = "continuous",
     calibrateMs = 30000,
     collapsed = $bindable(false),
     persistKey,
@@ -47,7 +48,8 @@
   const chipPart = $derived(sensorChipPart(chip, "mag"))
   /* Идёт калибровка: настройки ждут */
   let calibrating = $state(false)
-  const mode = $derived(value.Cfg === undefined ? undefined : sensorMode(value.Cfg))
+  const sensorState = $derived(value.Cfg === undefined ? undefined : sensorMode(value.Cfg))
+  const hideFields = $derived(mode === "onDemand" ? ["rate"] : [])
   /* Модуль поля: у Земли 25-65 мкТл, сильно больше - рядом железо или магнит */
   const norm = $derived(
     [value.CX, value.CY, value.CZ].every((v) => v !== undefined && Number.isFinite(Number(v)))
@@ -58,27 +60,35 @@
   const qualityColor = $derived(
     quality === undefined ? undefined : quality >= 90 ? "var(--green-text)" : quality >= 70 ? "var(--orange-text)" : "var(--red-text)",
   )
+  const cfgWord = $derived(value.Cfg === undefined || value.Cfg === null || (value.Cfg as unknown) === "" ? undefined : Number(value.Cfg) >>> 0)
+  const togglePower = (on: boolean) => {
+    const save = onSaveCfg ?? onCalibrate
+    if (!save || cfgWord === undefined) return
+    save(bitFieldSet(cfgWord, 0, 1, on ? SENSOR_MODE.measure : SENSOR_MODE.stop))
+  }
 </script>
 
 <div
   class={twMerge("@container relative flex w-full flex-col gap-4 rounded-2xl border border-(--hairline-color) bg-(--container-color) p-4", wrapperClass)}
   style={rootStyle}
 >
-  <WidgetHeader icon={MagIcon} label={label?.name || $T("widget.mag.title")} bind:collapsed {hints} />
+  <SensorCalibrate
+    icon={MagIcon}
+    label={label?.name || $T("widget.mag.title")}
+    bind:collapsed
+    {hints}
+    mode={sensorState}
+    instruction={$T("widget.mag.calibrating")}
+    calibrateHint={$T("widget.mag.hint.calibrate")}
+    {calibrateMs}
+    onCalibrate={onCalibrate ? () => onCalibrate(sensorCalibrateCfg(value.Cfg)) : undefined}
+    onToggle={(onSaveCfg || onCalibrate) && cfgWord !== undefined ? togglePower : undefined}
+    {onRefresh}
+    bind:busy={calibrating}
+  />
 
   {#if !collapsed}
     <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
-      <div use:hint={{ text: $T("widget.mag.hint.calibrate"), enabled: $hints }}>
-        <SensorCalibrate
-          {mode}
-          instruction={$T("widget.mag.calibrating")}
-          {calibrateMs}
-          onCalibrate={onCalibrate ? () => onCalibrate(sensorCalibrateCfg(value.Cfg)) : undefined}
-          {onRefresh}
-          bind:busy={calibrating}
-        />
-      </div>
-
       <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-[3fr_1fr]">
         <div class="flex flex-col gap-1.5" use:hint={{ text: $T("widget.mag.hint.field"), enabled: $hints }}>
           <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.mag.field")}, µT</span>
@@ -106,18 +116,16 @@
       </div>
 
       {#if chipPart}
-        <SensorSettings part={chipPart} cfg={value.Cfg} onSave={onSaveCfg} hints={$hints} locked={calibrating}>
-          {#snippet children()}
-            {#if value.MR !== undefined && value.MP !== undefined && value.MY !== undefined}
-              <SensorMountSettings
-                title={$T("widget.mag.mount.title")}
-                mount={{ MR: Number(value.MR), MP: Number(value.MP), MY: Number(value.MY) }}
-                onSave={onSaveMount}
-                locked={calibrating}
-              />
-            {/if}
-          {/snippet}
-        </SensorSettings>
+        <SensorSettings part={chipPart} cfg={value.Cfg} onSave={onSaveCfg} hints={$hints} locked={calibrating} {hideFields} />
+      {/if}
+
+      {#if value.MR !== undefined && value.MP !== undefined && value.MY !== undefined}
+        <SensorMountSettings
+          title={$T("widget.mag.mount.title")}
+          mount={{ MR: Number(value.MR), MP: Number(value.MP), MY: Number(value.MY) }}
+          onSave={onSaveMount}
+          locked={calibrating}
+        />
       {/if}
     </div>
   {/if}

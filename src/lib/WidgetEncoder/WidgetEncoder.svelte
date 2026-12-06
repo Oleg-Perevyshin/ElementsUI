@@ -1,4 +1,4 @@
-<!-- $lib/WidgetEncoder/WidgetEncoder.svelte - смарт-виджет энкодера угла любого драйвера: угол, скорость, ноль, флаги чипа и итог автокалибровки, кнопки «Ноль здесь» и «Калибровать», настройки микросхемы. Договор с прошивкой - ключи группы (ENC): A (°), Vel (рад/с), ST (флаги), CS (итог автокалибровки), Cfg (биты 0-1 режим: 0 стоп, 1 измерять, 2 автокалибровка, 3 ноль здесь; биты 15-26 - ноль, шаг 360/4096°). Ничего не знает про транспорт - value/onCalibrate/onRefresh -->
+<!-- $lib/WidgetEncoder/WidgetEncoder.svelte - смарт-виджет энкодера угла любого драйвера: угол, скорость, ноль, флаги чипа и итог автокалибровки, кнопки «Ноль здесь» и «Калибровать», настройки микросхемы. Договор с прошивкой - ключи группы (ENC): A (°), Vel (рад/с), ST (флаги), CS (итог автокалибровки), Cfg (биты 0-1 режим: 0 стоп, 1 измерять, 2 автокалибровка, 3 ноль здесь; биты 13-24 - ноль, шаг 360/4096°). Ничего не знает про транспорт - value/onCalibrate/onRefresh -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte"
   import { slide } from "svelte/transition"
@@ -8,12 +8,12 @@
   import type { IWidgetEncoderProps } from "../types"
   import { SENSOR_MODE, sensorMode } from "../gui"
   import { bitFieldGet, bitFieldSet } from "../bitField"
-  import WidgetHeader from "../WidgetHeader.svelte"
   import SensorReadout from "../SensorReadout.svelte"
   import SensorCalibrate from "../SensorCalibrate.svelte"
   import SensorSettings from "../SensorSettings.svelte"
   import { sensorChipPart } from "../sensorChips"
   import EncoderIcon from "./EncoderIcon.svelte"
+  import WarningIcon from "../WidgetWiFi/WarningIcon.svelte"
   import { hint, hintsSetting } from "../hints"
   import { accentStyle } from "../accent"
   import { readPersistedCollapsed, writePersistedCollapsed } from "../widgetCollapse"
@@ -47,9 +47,9 @@
   /* Режимы Cfg: 2 - автокалибровка (вал вращает устройство), 3 - ноль здесь; в обоих драйвер занят */
   const MODE_ZERO = 3
   const BUSY_MODES = [SENSOR_MODE.calibrate, MODE_ZERO]
-  /* Ноль - биты 15-26 Cfg, 4096 шагов на оборот */
-  const ZERO_START = 15
-  const ZERO_END = 26
+  /* Ноль - биты 13-24 Cfg, 4096 шагов на оборот */
+  const ZERO_START = 13
+  const ZERO_END = 24
   /* Ноль драйвер ставит за один проход задачи: потом виджет перечитывает Cfg */
   const ZERO_REFRESH_MS = 800
 
@@ -88,6 +88,7 @@
     { key: "success", color: "var(--green-text)" },
   ]
   const calState = $derived(finite(value.CS) === undefined ? undefined : CAL_STATES[finite(value.CS)!])
+  const powerCycleNeeded = $derived(calState?.key === "success")
   /* Скорость вала при калибровке по замеру датчика: видно, сколько на самом деле давал вращающий вал */
   const calRpm = $derived(finite(value.CR) || undefined)
 
@@ -102,39 +103,65 @@
       onRefresh?.()
     }, ZERO_REFRESH_MS)
   }
+  const togglePower = (on: boolean) => {
+    const save = onSaveCfg ?? onCalibrate
+    if (!save || cfg === undefined) return
+    save(bitFieldSet(cfg, 0, 1, on ? SENSOR_MODE.measure : SENSOR_MODE.stop))
+  }
 </script>
 
 <div
   class={twMerge("@container relative flex w-full flex-col gap-4 rounded-2xl border border-(--hairline-color) bg-(--container-color) p-4", wrapperClass)}
   style={rootStyle}
 >
-  <WidgetHeader icon={EncoderIcon} label={label?.name || $T("widget.enc.title")} bind:collapsed {hints}>
-    {#snippet right()}
+  <SensorCalibrate
+    icon={EncoderIcon}
+    label={label?.name || $T("widget.enc.title")}
+    bind:collapsed
+    {hints}
+    {mode}
+    instruction={$T("widget.enc.calibrating")}
+    calibrateHint={$T("widget.enc.hint.calibrate")}
+    confirm={$T("widget.enc.calibrate.confirm")}
+    {calibrateMs}
+    onCalibrate={onCalibrate && cfg !== undefined ? () => onCalibrate(bitFieldSet(cfg, 0, 1, SENSOR_MODE.calibrate)) : undefined}
+    onToggle={(onSaveCfg || onCalibrate) && cfg !== undefined ? togglePower : undefined}
+    {onRefresh}
+    busyModes={BUSY_MODES}
+    locked={zeroing}
+    bind:busy={calibrating}
+  >
+    {#snippet prefix(narrow: boolean)}
+      {#if powerCycleNeeded}
+        <span
+          class="flex items-center gap-1 rounded-full border border-(--orange-text)/40 bg-(--orange-color)/12 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-(--orange-text)"
+          title={$T("widget.enc.powerCycle")}
+        >
+          <span class="flex size-(--icon-size-sm) shrink-0 items-center justify-center [&_svg]:size-full"><WarningIcon /></span>
+          {#if !narrow}<span>{$T("widget.enc.powerCycleShort")}</span>{/if}
+        </span>
+      {/if}
       <span
-        class="min-w-[4.75rem] text-right font-mono text-[13px] font-semibold whitespace-nowrap text-(--muted-color) tabular-nums"
+        class="min-w-[4.25rem] text-right font-mono text-[13px] font-semibold whitespace-nowrap text-(--muted-color) tabular-nums"
         use:hint={{ text: $T("widget.enc.hint.headerAngle"), enabled: $hints }}
       >
         {headerAngle}
       </span>
     {/snippet}
-  </WidgetHeader>
+  </SensorCalibrate>
 
   {#if !collapsed}
     <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
-      <div use:hint={{ text: $T("widget.enc.hint.calibrate"), enabled: $hints }}>
-        <SensorCalibrate
-          {mode}
-          instruction={$T("widget.enc.calibrating")}
-          confirm={$T("widget.enc.calibrate.confirm")}
-          {calibrateMs}
-          onCalibrate={onCalibrate && cfg !== undefined ? () => onCalibrate(bitFieldSet(cfg, 0, 1, SENSOR_MODE.calibrate)) : undefined}
-          {onRefresh}
-          modeKeys={["stop", "measure", "calibrate", "zero"]}
-          busyModes={BUSY_MODES}
-          locked={zeroing}
-          bind:busy={calibrating}
-        />
-      </div>
+      {#if powerCycleNeeded}
+        <div
+          class="flex items-start gap-2.5 rounded-[10px] border border-(--orange-text)/40 bg-(--orange-color)/12 px-3 py-2 text-[13px] text-(--orange-text)"
+          role="alert"
+          transition:slide={{ duration: 150 }}
+        >
+          <span class="mt-0.5 flex size-(--icon-size) shrink-0 items-center justify-center [&_svg]:size-full"><WarningIcon /></span>
+          <span class="leading-snug font-medium">{$T("widget.enc.powerCycle")}</span>
+        </div>
+      {/if}
 
       <div class="grid grid-cols-3 gap-1.5" use:hint={{ text: $T("widget.enc.hint.readout"), enabled: $hints }}>
         <SensorReadout label={$T("widget.enc.angle")} value={value.A} digits={2} unit="°" />

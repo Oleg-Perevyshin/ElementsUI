@@ -16,7 +16,7 @@
   /* Значок «нет иконки» для компактной кнопки выбора иконки */
   const ICON_PLACEHOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>`
 
-  type NumberRange = { minNum?: number; maxNum?: number; step?: number }
+  type NumberRange = { minNum?: number; maxNum?: number; step?: number; decimals?: number }
   type IconsLibValue = {
     name: string
     icons: { array: [string, string[]][]; selectArray?: boolean }
@@ -81,7 +81,7 @@
           help={{ info: $T(`constructor.props.${caption}.info`) }}
           value={number?.[key]}
           type="number"
-          number={key === "step" ? { minNum: 0, maxNum: 1000000, step: 1 } : undefined}
+          number={key === "step" ? { minNum: 0, maxNum: 1000000, step: 1, decimals: 6 } : { decimals: 6 }}
           readonly={bitMode}
           onUpdate={(value) => onUpdate({ ...number, [key]: value as number })}
         />

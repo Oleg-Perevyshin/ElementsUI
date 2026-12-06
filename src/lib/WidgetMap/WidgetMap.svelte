@@ -458,7 +458,8 @@
           </span>
           <Button
             wrapperClass="w-auto shrink-0"
-            componentClass={narrow ? "p-1.5" : "px-3"}
+            componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
+            variant="primary"
             content={{ icon: FitIcon, name: narrow ? undefined : $T("widget.map.fitAll"), info: { text: $T("widget.map.fitAllHint"), side: "bottom" } }}
             disabled={collapsed || visibleBoards.length === 0}
             onClick={fitAllBoards}

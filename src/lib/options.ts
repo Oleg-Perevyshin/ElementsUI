@@ -39,6 +39,8 @@ export const optionsStore = derived(T, ($T) => {
       opt("bitMode", $T("constructor.props.type.bitMode"), "01"),
     ],
 
+    INPUT_DECIMALS_OPTIONS: [opt(-1, $T("constructor.props.decimals.auto")), ...[0, 1, 2, 3, 4, 5, 6].map((n) => opt(n, String(n)))],
+
     SELECT_TYPE_OPTIONS: [
       opt("select", $T("constructor.props.type.select")),
       opt("buttons", $T("constructor.props.type.buttons")),

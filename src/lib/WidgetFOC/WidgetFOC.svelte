@@ -1,6 +1,6 @@
 <!-- $lib/WidgetFOC/WidgetFOC.svelte - смарт-виджет векторного управления мотором (foc_control любого привода): состояние оси, включение, калибровка нуля, автонастройка, настройки мотора, пределов, режимов, регуляторов и датчика тока. Договор с прошивкой - ключи группы (FOC); всё в градусах. Ничего не знает про транспорт - value/onEnable/onZero/onTune/onSave/onDefaults/onRefresh -->
 <script lang="ts">
-  import { onDestroy, untrack, type Snippet } from "svelte"
+  import { onDestroy, untrack } from "svelte"
   import { slide } from "svelte/transition"
   import { twMerge } from "tailwind-merge"
   import * as UI from ".."
@@ -13,6 +13,7 @@
   import TuneIcon from "./TuneIcon.svelte"
   import { hint, hintsSetting } from "../hints"
   import { accentStyle } from "../accent"
+  import { roundToClean } from "../number"
   import { readPersistedCollapsed, writePersistedCollapsed } from "../widgetCollapse"
 
   let {
@@ -69,57 +70,69 @@
         ],
   )
 
-  type Field = { key: string; unit?: string; options?: string[]; readonly?: boolean; step?: number; torqueModes?: number[] }
+  type Field = {
+    key: string
+    unit?: string
+    options?: string[]
+    readonly?: boolean
+    min?: number
+    max?: number
+    step?: number
+    decimals?: number
+    torqueModes?: number[]
+  }
 
   const motorFields: Field[] = [
     { key: "M_Type", options: ["bldc", "stepper"] },
-    { key: "M_PP", step: 1 },
-    { key: "M_R", unit: "ohm", step: 0.01 },
-    { key: "M_L", unit: "h", step: 0.0001 },
-    { key: "M_KV", unit: "kv", step: 1, torqueModes: [0, 1] },
-    { key: "M_Dir", readonly: true },
+    { key: "M_PP", min: 1, max: 50, step: 1, decimals: 0 },
+    { key: "M_R", unit: "ohm", min: 0.05, max: 200, step: 0.01, decimals: 3 },
+    { key: "M_L", unit: "h", min: 0.00001, max: 0.2, step: 0.0001, decimals: 6 },
+    { key: "M_KV", unit: "kv", min: 0, max: 5000, step: 1, decimals: 1, torqueModes: [0, 1] },
   ]
 
-  const limitsFields: Field[] = [
-    { key: "M_VL", unit: "volt", step: 0.1 },
-    { key: "M_CL", unit: "amp", step: 0.01, torqueModes: [1, 2, 3] },
-    { key: "M_VLL", unit: "dps", step: 1 },
-    { key: "M_CTO", unit: "ms", step: 10 },
+  const modeFields: Field[] = [
     { key: "M_Torq", options: ["voltage", "estCurrent", "dcCurrent", "focCurrent"] },
     { key: "M_Mod", options: ["spwm", "svm", "trap120", "trap150"] },
   ]
 
-  const currentFields: Field[] = [
-    { key: "C_Kp", step: 0.001, torqueModes: [2, 3] },
-    { key: "C_Ki", step: 0.001, torqueModes: [2, 3] },
-  ]
-
-  const velocityFields: Field[] = [
-    { key: "V_Kp", step: 0.0001 },
-    { key: "V_Ki", step: 0.0001 },
-    { key: "V_Ramp", step: 0.0001 },
+  const limitFields: Field[] = [
+    { key: "M_VL", unit: "volt", min: 0.2, max: 48, step: 0.1, decimals: 2 },
+    { key: "M_CL", unit: "amp", min: 0.05, max: 50, step: 0.01, decimals: 2, torqueModes: [1, 2, 3] },
+    { key: "M_VLL", unit: "dps", min: 10, max: 10000, step: 1, decimals: 1 },
+    { key: "M_CTO", unit: "ms", min: 0, max: 60000, step: 10, decimals: 0 },
   ]
 
   const angleFields: Field[] = [
-    { key: "A_Kp", step: 0.1 },
-    { key: "A_Lim", unit: "dps", step: 1 },
-    { key: "A_Ramp", unit: "dps2", step: 1 },
+    { key: "A_Kp", step: 0.1, decimals: 2 },
+    { key: "A_Lim", unit: "dps", step: 1, decimals: 1 },
+    { key: "A_Ramp", unit: "dps2", step: 1, decimals: 1 },
+  ]
+
+  const velocityFields: Field[] = [
+    { key: "V_Kp", step: 0.0001, decimals: 5 },
+    { key: "V_Ki", step: 0.0001, decimals: 4 },
+    { key: "V_Ramp", step: 0.0001, decimals: 4 },
+    { key: "TuneHz", unit: "hz", min: 5, max: 100, step: 1, decimals: 0 },
+  ]
+
+  const currentFields: Field[] = [
+    { key: "C_Kp", step: 0.001, decimals: 3, torqueModes: [2, 3] },
+    { key: "C_Ki", step: 0.001, decimals: 2, torqueModes: [2, 3] },
   ]
 
   const sensorFields: Field[] = [
-    { key: "S_Gain", unit: "vpa", step: 0.001 },
-    { key: "S_OffA", unit: "volt", readonly: true },
-    { key: "S_OffB", unit: "volt", readonly: true },
-    { key: "S_OffC", unit: "volt", readonly: true },
-    { key: "S_VTf", unit: "sec", step: 0.001 },
-    { key: "S_CTf", unit: "sec", step: 0.0001 },
+    { key: "S_Gain", unit: "vpa", step: 0.001, decimals: 5 },
+    { key: "S_VTf", unit: "sec", min: 0.0005, max: 0.5, step: 0.001, decimals: 4 },
+    { key: "S_CTf", unit: "sec", min: 0.00005, max: 0.1, step: 0.0001, decimals: 6 },
   ]
 
-  const allFields = [...motorFields, ...limitsFields, ...currentFields, ...velocityFields, ...angleFields, ...sensorFields]
+  const allFields = [...motorFields, ...modeFields, ...limitFields, ...angleFields, ...velocityFields, ...currentFields, ...sensorFields]
 
-  let open = $state<Record<string, boolean>>({})
+  let sensorOpen = $state(false)
   let edits = $state<Record<string, number>>({})
   const read = (key: string) => finite(value[key as keyof typeof value])
+  const zeaValue = $derived(read("ZEA"))
+  const dirValue = $derived(read("M_Dir"))
 
   const polePairs = $derived(read("M_PP") ?? 0)
   const zeroTravel = $derived(
@@ -149,7 +162,8 @@
           : f.unit
     return `${$T(`widget.foc.field.${f.key}`)}${unit ? `, ${$T(`widget.foc.unit.${unit}`)}` : ""}`
   }
-  const optionText = (f: Field, v: number | undefined) => (v === undefined ? "-" : f.options ? $T(`widget.foc.opt.${f.options[v] ?? v}`) : String(v))
+  const optionText = (f: Field, v: number | undefined) =>
+    v === undefined ? "-" : f.options ? $T(`widget.foc.opt.${f.options[v] ?? v}`) : String(roundToClean(v, f.decimals ?? 4))
 
   const summaryOf = (fields: Field[]) =>
     fields
@@ -205,92 +219,35 @@
   }
 
   const hasCurrentSensor = $derived(value.IA !== undefined && value.IB !== undefined && value.IC !== undefined)
+  const hasOffsets = $derived(value.S_OffA !== undefined || value.S_OffB !== undefined || value.S_OffC !== undefined)
 </script>
-
-{#snippet fieldCell(title: string, samples: string[], inset: string, content: Snippet)}
-  <!-- Колонка занимает всю ячейку сетки: все поля виджета одной ширины -->
-  <div class="w-full min-w-0">
-    <!-- Ширина строки зависит от подписи и текста поля, без стандартной ширины input браузера -->
-    <div class="pointer-events-none invisible h-0 overflow-hidden whitespace-nowrap" aria-hidden="true">
-      <div class="text-[12px] font-semibold">{title}</div>
-      {#each samples as sample (sample)}
-        <div class="text-[14px]" style:padding-inline={inset}>{sample}</div>
-      {/each}
-    </div>
-    <div class="contain-[inline-size]">
-      {@render content()}
-    </div>
-  </div>
-{/snippet}
-
-{#snippet numberField(f: Field)}
-  <!-- Запас по ширине под знак, дроби и стрелки: содержимое не упирается в край поля -->
-  {@render fieldCell(fieldName(f), [String(shown(f) ?? "0"), "-0000.00"], "1.5rem", input)}
-  {#snippet input()}
-    <UI.Input
-      type="number"
-      label={{ name: fieldName(f) }}
-      value={shown(f)}
-      number={{ step: f.step ?? 0.01 }}
-      readonly={f.readonly}
-      disabled={!onSave || busy}
-      onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
-    />
-  {/snippet}
-{/snippet}
-
-{#snippet selectField(f: Field)}
-  {@const options = f.options!.map((o, i) => ({ id: `${f.key}-${o}`, name: $T(`widget.foc.opt.${o}`), value: i }))}
-  {@render fieldCell(
-    fieldName(f),
-    options.map(({ name }) => name),
-    "1.5rem",
-    select,
-  )}
-  {#snippet select()}
-    <UI.Select
-      type="buttons"
-      label={{ name: fieldName(f) }}
-      {options}
-      value={shown(f)}
-      disabled={!onSave || busy}
-      onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
-    />
-  {/snippet}
-{/snippet}
 
 {#snippet field(f: Field)}
   {#if available(f)}
-    {#if f.options}
-      {@render selectField(f)}
-    {:else}
-      {@render numberField(f)}
-    {/if}
-  {/if}
-{/snippet}
-
-{#snippet section(key: string, fields: Field[], children?: Snippet)}
-  <div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
-    <div class="px-3 py-2" use:hint={{ text: $T(`widget.foc.hint.${key}`), enabled: $hints }}>
-      <SectionHead
-        title={$T(`widget.foc.section.${key}`)}
-        summary={summaryOf(fields)}
-        open={!!open[key]}
-        onToggle={() => (open = { ...open, [key]: !open[key] })}
-      />
+    <div class="min-w-0">
+      {#if f.options}
+        {@const options = f.options.map((o, i) => ({ id: `${f.key}-${o}`, name: $T(`widget.foc.opt.${o}`), value: i }))}
+        <UI.Select
+          type="buttons"
+          label={{ name: fieldName(f) }}
+          {options}
+          value={shown(f)}
+          disabled={!onSave || busy}
+          onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
+        />
+      {:else}
+        <UI.Input
+          type="number"
+          label={{ name: fieldName(f) }}
+          value={shown(f)}
+          number={{ minNum: f.min, maxNum: f.max, step: f.step ?? 0.01, decimals: f.decimals }}
+          readonly={f.readonly}
+          disabled={!onSave || busy}
+          onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
+        />
+      {/if}
     </div>
-    {#if open[key]}
-      <!-- Равные колонки не уже 8rem: подписи и значения со стрелками помещаются, ряды выглядят ровно -->
-      <div class="grid items-end gap-x-3 gap-y-2 border-t border-(--hairline-color) p-3" style="grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr))">
-        {#each fields as f (f.key)}
-          {@render field(f)}
-        {/each}
-        {#if children}
-          {@render children()}
-        {/if}
-      </div>
-    {/if}
-  </div>
+  {/if}
 {/snippet}
 
 <div
@@ -368,40 +325,118 @@
         </div>
       {/if}
 
-      {#snippet motorExtra()}
-        <!-- Ноль, поиск и чип - такие же ячейки сетки, как и остальные поля -->
-        {@render numberField({ key: "ZEA", unit: "edeg", readonly: true })}
-        {#if onZero}
-          <div use:hint={{ text: $T("widget.foc.hint.zero"), enabled: $hints }}>
-            <UI.Button
-              wrapperClass="w-full"
-              componentClass="px-3 whitespace-nowrap"
-              variant="primary"
-              content={{ name: $T("widget.foc.zero") }}
-              disabled={flags === undefined || busy || fault}
-              confirm={`${$T("widget.foc.zero.confirm")}\n\n${zeroTravel}`}
-              onClick={onZero}
-            />
+      <!-- Мотор и калибровка нуля: сразу на виду, без сворачивания -->
+      <div
+        class="flex flex-col gap-3 rounded-[10px] border border-(--hairline-color) bg-(--back-color) p-3"
+        use:hint={{ text: $T("widget.foc.hint.motor"), enabled: $hints }}
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[13px] font-semibold">{$T("widget.foc.section.motor")}</span>
+            {#if zeroChip}
+              <span class="rounded-full border border-(--hairline-color) px-2 py-0.5 text-[12px] whitespace-nowrap" style="color: {zeroChip.color}">
+                {$T(`widget.foc.flag.${zeroChip.key}`)}
+              </span>
+            {/if}
+            {#if zeaValue !== undefined && zeaValue >= 0}
+              <span class="font-mono text-[12px] whitespace-nowrap text-(--muted-color) tabular-nums">
+                {$T("widget.foc.field.ZEA")}
+                {zeaValue.toFixed(1)}°{#if dirValue !== undefined}
+                  · {$T("widget.foc.field.M_Dir")} {dirValue > 0 ? "+1" : dirValue}{/if}
+              </span>
+            {/if}
+          </div>
+          {#if onZero}
+            <div use:hint={{ text: $T("widget.foc.hint.zero"), enabled: $hints }}>
+              <UI.Button
+                wrapperClass="w-auto shrink-0"
+                componentClass="px-3 whitespace-nowrap"
+                variant="primary"
+                content={{ name: $T("widget.foc.zero") }}
+                disabled={flags === undefined || busy || fault}
+                confirm={`${$T("widget.foc.zero.confirm")}\n\n${zeroTravel}`}
+                onClick={onZero}
+              />
+            </div>
+          {/if}
+        </div>
+        <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[340px]:grid-cols-2 @[540px]:grid-cols-4">
+          {#each motorFields as f (f.key)}
+            {@render field(f)}
+          {/each}
+        </div>
+      </div>
+
+      <!-- Пределы и режимы -->
+      <div
+        class="flex flex-col gap-3 rounded-[10px] border border-(--hairline-color) bg-(--back-color) p-3"
+        use:hint={{ text: $T("widget.foc.hint.limits"), enabled: $hints }}
+      >
+        <span class="text-[13px] font-semibold">{$T("widget.foc.section.limits")}</span>
+        <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[520px]:grid-cols-2">
+          {#each modeFields as f (f.key)}
+            {@render field(f)}
+          {/each}
+        </div>
+        <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2 @[520px]:grid-cols-4">
+          {#each limitFields as f (f.key)}
+            {@render field(f)}
+          {/each}
+        </div>
+      </div>
+
+      <!-- Регуляторы: угол, скорость (+ полоса автонастройки) и ток в одной открытой карточке -->
+      <div class="flex flex-col divide-y divide-(--hairline-color) rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
+        <div class="flex flex-col gap-2 p-3" use:hint={{ text: $T("widget.foc.hint.angle"), enabled: $hints }}>
+          <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.foc.section.angle")}</span>
+          <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[340px]:grid-cols-3">
+            {#each angleFields as f (f.key)}
+              {@render field(f)}
+            {/each}
+          </div>
+        </div>
+        <div class="flex flex-col gap-2 p-3" use:hint={{ text: $T("widget.foc.hint.velocity"), enabled: $hints }}>
+          <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.foc.section.velocity")}</span>
+          <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2 @[520px]:grid-cols-4">
+            {#each velocityFields as f (f.key)}
+              {@render field(f)}
+            {/each}
+          </div>
+        </div>
+        {#if usesCurrentLoop}
+          <div class="flex flex-col gap-2 p-3" use:hint={{ text: $T("widget.foc.hint.current"), enabled: $hints }}>
+            <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.foc.section.current")}</span>
+            <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2">
+              {#each currentFields as f (f.key)}
+                {@render field(f)}
+              {/each}
+            </div>
           </div>
         {/if}
-        {#if zeroChip}
-          <!-- Обёртка высотой с кнопку: чип нуля стоит на одной центральной линии с поиском нуля и полем -->
-          <span class="flex h-8 items-center">
-            <span class="rounded-full border border-(--hairline-color) px-2 py-0.5 text-[12px] whitespace-nowrap" style="color: {zeroChip.color}">
-              {$T(`widget.foc.flag.${zeroChip.key}`)}
-            </span>
-          </span>
-        {/if}
-      {/snippet}
+      </div>
 
-      {@render section("motor", motorFields, motorExtra)}
-      {@render section("limits", limitsFields)}
-      {#if usesCurrentLoop}
-        {@render section("current", currentFields)}
-      {/if}
-      {@render section("velocity", velocityFields)}
-      {@render section("angle", angleFields)}
-      {@render section("sensor", sensorFields)}
+      <!-- Редкие аппаратные настройки датчика тока и фильтров - свёрнуты со сводкой -->
+      <div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
+        <div class="px-3 py-2" use:hint={{ text: $T("widget.foc.hint.sensor"), enabled: $hints }}>
+          <SectionHead title={$T("widget.foc.section.sensor")} summary={summaryOf(sensorFields)} bind:open={sensorOpen} />
+        </div>
+        {#if sensorOpen}
+          <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3" transition:slide={{ duration: 150 }}>
+            <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[400px]:grid-cols-3">
+              {#each sensorFields as f (f.key)}
+                {@render field(f)}
+              {/each}
+            </div>
+            {#if hasOffsets}
+              <div class="grid grid-cols-3 gap-1.5">
+                <SensorReadout label={$T("widget.foc.field.S_OffA")} value={value.S_OffA} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
+                <SensorReadout label={$T("widget.foc.field.S_OffB")} value={value.S_OffB} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
+                <SensorReadout label={$T("widget.foc.field.S_OffC")} value={value.S_OffC} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
 
       {#if onSave}
         <div class="flex flex-col items-center gap-2">

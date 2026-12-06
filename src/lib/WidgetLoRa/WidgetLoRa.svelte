@@ -73,6 +73,7 @@
               <div use:hint={{ text: $T(`widget.lora.hint.${name}`), enabled: $hints }}>
                 {#if p.options?.length}
                   <UI.Select
+                    type="buttons"
                     label={{ name: $T(`widget.lora.${name}`) }}
                     options={p.options.map((option) => ({ id: `${name}-${option.value}`, name: option.name, value: option.value }))}
                     value={values[name]}

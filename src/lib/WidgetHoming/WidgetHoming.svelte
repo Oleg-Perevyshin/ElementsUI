@@ -8,7 +8,6 @@
   import type { IWidgetHomingProps } from "../types"
   import WidgetHeader from "../WidgetHeader.svelte"
   import SensorReadout from "../SensorReadout.svelte"
-  import SectionHead from "../SectionHead.svelte"
   import HomingIcon from "./HomingIcon.svelte"
   import HomeIcon from "./HomeIcon.svelte"
   import { hint, hintsSetting } from "../hints"
@@ -202,7 +201,6 @@
     Lag: [1, 2, 3, 5],
   }
   let edits = $state<Record<string, number>>({})
-  let settingsOpen = $state(false)
   const shown = (key: string) => edits[key] ?? finite(value[key as keyof typeof value])
   const dirty = $derived(Object.keys(edits).some((key) => edits[key] !== finite(value[key as keyof typeof value])))
   const save = () => {
@@ -210,9 +208,6 @@
     onSave(Object.fromEntries(settingFields.map((f) => [f.key, shown(f.key)]).filter(([, v]) => v !== undefined)))
     edits = {}
   }
-  const summary = $derived(
-    settingFields.map((f) => `${$T(`widget.home.field.${f.key}`)} ${shown(f.key) ?? "-"} ${f.unit ? $T(`widget.home.unit.${f.unit}`) : ""}`).join(" · "),
-  )
 </script>
 
 <div
@@ -325,78 +320,75 @@
           </div>
         {/if}
       {/if}
-      <div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
-        <div
-          class="px-3 py-2"
-          use:hint={{
-            text: $T(
-              twoSensors
-                ? "widget.home.hint.twoSensors"
-                : mode === "rotarySensor"
-                  ? "widget.home.hint.index"
-                  : mode === "linear"
-                    ? "widget.home.hint.linearSearch"
-                    : "widget.home.hint.settings",
-            ),
-            enabled: $hints,
-          }}
-        >
-          <SectionHead title={$T("widget.home.settings")} {summary} bind:open={settingsOpen} />
-        </div>
-        {#if settingsOpen}
-          <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3">
-            <div class="grid grid-cols-1 @[340px]:grid-cols-2 @[650px]:grid-cols-4 items-end gap-x-3 gap-y-2">
-              {#each settingFields as f (f.key)}
-                {@const choices = presets[f.key]}
-                {@const current = shown(f.key)}
-                <div class="min-w-0">
-                  {#if choices}
-                    <UI.Select
-                      label={{ name: `${$T(`widget.home.field.${f.key}`)}${f.unit ? ", " + $T(`widget.home.unit.${f.unit}`) : ""}` }}
-                      options={(current !== undefined && !choices.includes(current) ? [current, ...choices] : choices).map((v) => ({
-                        id: `${f.key}-${v}`,
-                        name: f.key === "Dir" && v === 1 ? "+1" : String(v),
-                        value: v,
-                      }))}
-                      value={current}
-                      disabled={!onSave || busy}
-                      onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
-                    />
-                  {:else}
-                    <UI.Input
-                      type="number"
-                      label={{ name: `${$T(`widget.home.field.${f.key}`)}${f.unit ? ", " + $T(`widget.home.unit.${f.unit}`) : ""}` }}
-                      value={shown(f.key)}
-                      number={{ minNum: f.min, maxNum: f.max, step: f.step }}
-                      disabled={!onSave || busy}
-                      onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
-                    />
-                  {/if}
-                </div>
-              {/each}
+      <div
+        class="flex flex-col gap-3 rounded-[10px] border border-(--hairline-color) bg-(--back-color) p-3"
+        use:hint={{
+          text: $T(
+            twoSensors
+              ? "widget.home.hint.twoSensors"
+              : mode === "rotarySensor"
+                ? "widget.home.hint.index"
+                : mode === "linear"
+                  ? "widget.home.hint.linearSearch"
+                  : "widget.home.hint.settings",
+          ),
+          enabled: $hints,
+        }}
+      >
+        <span class="text-[13px] font-semibold">{$T("widget.home.settings")}</span>
+        <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[340px]:grid-cols-2 @[560px]:grid-cols-3 @[720px]:grid-cols-5">
+          {#each settingFields as f (f.key)}
+            {@const choices = presets[f.key]}
+            {@const current = shown(f.key)}
+            <div class="min-w-0">
+              {#if choices}
+                <UI.Select
+                  type="buttons"
+                  label={{ name: `${$T(`widget.home.field.${f.key}`)}${f.unit ? ", " + $T(`widget.home.unit.${f.unit}`) : ""}` }}
+                  options={(current !== undefined && !choices.includes(current) ? [current, ...choices] : choices).map((v) => ({
+                    id: `${f.key}-${v}`,
+                    name: f.key === "Dir" && v === 1 ? "+1" : String(v),
+                    value: v,
+                  }))}
+                  value={current}
+                  disabled={!onSave || busy}
+                  onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
+                />
+              {:else}
+                <UI.Input
+                  type="number"
+                  label={{ name: `${$T(`widget.home.field.${f.key}`)}${f.unit ? ", " + $T(`widget.home.unit.${f.unit}`) : ""}` }}
+                  value={shown(f.key)}
+                  number={{ minNum: f.min, maxNum: f.max, step: f.step }}
+                  disabled={!onSave || busy}
+                  onUpdate={(v) => (edits = { ...edits, [f.key]: Number(v) })}
+                />
+              {/if}
             </div>
-            {#if onSave}
-              <div class="flex flex-col items-center gap-2">
-                <span class="text-[12px] text-(--muted-color) {dirty ? '' : 'invisible'}">{$T("widget.common.unsaved")}</span>
-                <div class="flex w-full max-w-80 flex-wrap gap-2">
-                  <UI.Button
-                    wrapperClass="min-w-fit flex-1"
-                    componentClass="px-2 whitespace-nowrap"
-                    content={{ name: $T("widget.common.cancel") }}
-                    disabled={!dirty}
-                    onClick={() => (edits = {})}
-                  />
-                  <UI.Button
-                    wrapperClass="min-w-fit flex-1"
-                    componentClass="px-2 whitespace-nowrap"
-                    variant="primary"
-                    content={{ name: $T("widget.common.save") }}
-                    disabled={!dirty || busy}
-                    onClick={save}
-                  />
-                </div>
-              </div>
+          {/each}
+        </div>
+        {#if onSave}
+          <div class="flex flex-col items-center gap-2">
+            {#if dirty}
+              <span class="text-[12px] text-(--muted-color)">{$T("widget.common.unsaved")}</span>
             {/if}
+            <div class="flex w-full max-w-80 flex-wrap gap-2">
+              <UI.Button
+                wrapperClass="min-w-fit flex-1"
+                componentClass="px-2 whitespace-nowrap"
+                content={{ name: $T("widget.common.cancel") }}
+                disabled={!dirty}
+                onClick={() => (edits = {})}
+              />
+              <UI.Button
+                wrapperClass="min-w-fit flex-1"
+                componentClass="px-2 whitespace-nowrap"
+                variant="primary"
+                content={{ name: $T("widget.common.save") }}
+                disabled={!dirty || busy}
+                onClick={save}
+              />
+            </div>
           </div>
         {/if}
       </div>

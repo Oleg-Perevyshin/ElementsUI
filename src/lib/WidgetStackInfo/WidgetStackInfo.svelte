@@ -173,8 +173,9 @@
           onUpdate={(value) => (period = value)}
         />
         <UI.Button
-          wrapperClass="w-auto"
-          componentClass={narrow ? "p-1.5" : "px-3"}
+          wrapperClass="w-auto shrink-0"
+          componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
+          variant="primary"
           content={narrow
             ? { icon: RefreshIcon, info: { text: $T("widget.common.refresh"), side: "left" } }
             : { icon: RefreshIcon, name: $T("widget.common.refresh") }}

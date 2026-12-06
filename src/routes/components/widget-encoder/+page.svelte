@@ -16,8 +16,8 @@
     RenderMarkdown(readmeRaw).then((html) => (readmeHtml = html))
   })
 
-  /* Имитация MT6835: Cfg заводской (режим 1, 1 кГц), вал вращается 120 об/мин */
-  const FACTORY_CFG = 13
+  /* Имитация MT6835: Cfg заводской (режим 1), вал вращается 120 об/мин */
+  const FACTORY_CFG = 1
   const VEL = (120 * 2 * Math.PI) / 60
   let enc: Partial<IWidgetEncoderData> = $state({ Cfg: FACTORY_CFG, A: 0, Vel: VEL, ST: 0, CS: 0 })
   const timer = setInterval(() => {
@@ -38,8 +38,8 @@
   /* Режим 3 (ноль здесь): ноль - текущий угол, режим обратно 1 */
   const apply = (cfg: number) => {
     if ((cfg & 3) === 3) {
-      const zero = (Math.round(((Number(enc.A) || 0) * 4096) / 360) & 0xfff) << 15
-      enc = { ...enc, Cfg: ((cfg & ~(0xfff << 15) & ~3) | zero | 1) >>> 0, A: 0 }
+      const zero = (Math.round(((Number(enc.A) || 0) * 4096) / 360) & 0xfff) << 13
+      enc = { ...enc, Cfg: ((cfg & ~(0xfff << 13) & ~3) | zero | 1) >>> 0, A: 0 }
     } else enc = { ...enc, Cfg: cfg, CS: (cfg & 3) === 2 ? 1 : enc.CS }
   }
 
@@ -61,7 +61,12 @@ onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "ENC" })}
         value={enc}
         onCalibrate={apply}
         onSaveCfg={(cfg) => (enc = { ...enc, Cfg: cfg })}
-        onRefresh={() => (enc = { ...enc, Cfg: ((Number(enc.Cfg) & ~3) | 1) >>> 0, CS: enc.CS === 1 ? 3 : enc.CS })}
+        onRefresh={() =>
+          (enc = {
+            ...enc,
+            Cfg: (Number(enc.Cfg) & 3) === 2 ? ((Number(enc.Cfg) & ~3) | 1) >>> 0 : enc.Cfg,
+            CS: enc.CS === 1 ? 3 : enc.CS,
+          })}
       />
     </div>
   {/snippet}
@@ -70,7 +75,8 @@ onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: "ENC" })}
   {/snippet}
   {#snippet examples()}
     <div class="m-auto flex w-full max-w-md flex-col gap-6 p-2">
-      <WidgetEncoder accent="orange" label={{ name: "Слабое поле (только просмотр)" }} value={{ Cfg: 13, A: 187.4, Vel: 0, ST: 2, CS: 2 }} />
+      <WidgetEncoder accent="orange" label={{ name: "Слабое поле (только просмотр)" }} value={{ Cfg: 1, A: 187.4, Vel: 0, ST: 2, CS: 2 }} />
+      <WidgetEncoder label={{ name: "После калибровки (нужен перезапуск питания)" }} value={{ Cfg: 1, A: 42.15, Vel: 0, ST: 0, CS: 3, CR: 120 }} />
     </div>
   {/snippet}
 </ComponentExample>

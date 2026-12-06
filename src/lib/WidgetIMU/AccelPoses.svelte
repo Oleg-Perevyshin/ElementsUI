@@ -1,5 +1,6 @@
 <!-- $lib/WidgetIMU/AccelPoses.svelte - калибровка акселерометра по 6 положениям в WidgetIMU: какие положения записаны (биты ACP: +X, -X, +Y, -Y, +Z, -Z), кнопка «Записать положение» - слово Cfg с режимом 3; ось вверх или вниз прошивка определяет сама, после шестого положения сохраняет смещения и масштаб и сбрасывает ACP. Записывать нельзя, пока датчик остановлен или калибруется (locked); busy - идёт запись. Сворачиваемый раздел -->
 <script lang="ts">
+  import { slide } from "svelte/transition"
   import * as UI from ".."
   import { T } from "../locales/i18n"
   import SectionHead from "../SectionHead.svelte"
@@ -55,7 +56,7 @@
     <SectionHead title={$T("widget.imu.pose.title")} summary={`${done} / 6`} bind:open />
   </div>
   {#if open}
-    <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3">
+    <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3" transition:slide={{ duration: 150 }}>
       <span class="text-[12px] text-(--muted-color)">{$T("widget.imu.pose.howto")}</span>
       <!-- Записанные положения залиты цветом виджета -->
       <div class="grid grid-cols-6 gap-1.5">

@@ -5,8 +5,8 @@
   import { twMerge } from "tailwind-merge"
   import { T } from "../locales/i18n"
   import type { IWidgetIMUProps } from "../types"
-  import { sensorCalibrateCfg, sensorMode } from "../gui"
-  import WidgetHeader from "../WidgetHeader.svelte"
+  import { SENSOR_MODE, sensorCalibrateCfg, sensorMode } from "../gui"
+  import { bitFieldSet } from "../bitField"
   import SensorReadout from "../SensorReadout.svelte"
   import SensorCalibrate from "../SensorCalibrate.svelte"
   import SensorSettings from "../SensorSettings.svelte"
@@ -56,30 +56,37 @@
       ? Math.hypot(Number(value.AX), Number(value.AY), Number(value.AZ))
       : undefined,
   )
+  const cfgWord = $derived(value.Cfg === undefined || value.Cfg === null || (value.Cfg as unknown) === "" ? undefined : Number(value.Cfg) >>> 0)
+  const togglePower = (on: boolean) => {
+    const save = onSaveCfg ?? onCalibrate
+    if (!save || cfgWord === undefined) return
+    save(bitFieldSet(cfgWord, 0, 1, on ? SENSOR_MODE.measure : SENSOR_MODE.stop))
+  }
 </script>
 
 <div
   class={twMerge("@container relative flex w-full flex-col gap-4 rounded-2xl border border-(--hairline-color) bg-(--container-color) p-4", wrapperClass)}
   style={rootStyle}
 >
-  <WidgetHeader icon={ImuIcon} label={label?.name || $T("widget.imu.title")} bind:collapsed {hints} />
+  <SensorCalibrate
+    icon={ImuIcon}
+    label={label?.name || $T("widget.imu.title")}
+    bind:collapsed
+    {hints}
+    {mode}
+    instruction={$T("widget.imu.calibrating")}
+    calibrateHint={$T("widget.imu.hint.calibrate")}
+    {calibrateMs}
+    onCalibrate={onCalibrate ? () => onCalibrate(sensorCalibrateCfg(value.Cfg)) : undefined}
+    onToggle={(onSaveCfg || onCalibrate) && cfgWord !== undefined ? togglePower : undefined}
+    {onRefresh}
+    busyModes={[2, 3]}
+    locked={recording}
+    bind:busy={calibrating}
+  />
 
   {#if !collapsed}
     <div class="flex flex-col gap-4" transition:slide={{ duration: 150 }}>
-      <div use:hint={{ text: $T("widget.imu.hint.calibrate"), enabled: $hints }}>
-        <SensorCalibrate
-          {mode}
-          instruction={$T("widget.imu.calibrating")}
-          {calibrateMs}
-          onCalibrate={onCalibrate ? () => onCalibrate(sensorCalibrateCfg(value.Cfg)) : undefined}
-          {onRefresh}
-          modeKeys={["stop", "measure", "calibrate", "pose"]}
-          busyModes={[2, 3]}
-          locked={recording}
-          bind:busy={calibrating}
-        />
-      </div>
-
       <div class="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
         <div class="flex flex-col gap-1.5" use:hint={{ text: $T("widget.imu.hint.accel"), enabled: $hints }}>
           <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.imu.accel")}, g</span>
@@ -102,29 +109,28 @@
       </div>
 
       {#if chipPart}
-        <SensorSettings part={chipPart} cfg={value.Cfg} onSave={onSaveCfg} hints={$hints} locked={calibrating || recording}>
-          {#snippet children()}
-            {#if value.ACP !== undefined}
-              <AccelPoses
-                poses={value.ACP}
-                cfg={value.Cfg}
-                onRecord={onCalibrate}
-                {onRefresh}
-                hints={$hints}
-                locked={calibrating || mode === undefined || mode !== 1}
-                bind:busy={recording}
-              />
-            {/if}
-            {#if value.MR !== undefined && value.MP !== undefined && value.MY !== undefined}
-              <SensorMountSettings
-                title={$T("widget.imu.mount.title")}
-                mount={{ MR: Number(value.MR), MP: Number(value.MP), MY: Number(value.MY) }}
-                onSave={onSaveMount}
-                locked={calibrating || recording}
-              />
-            {/if}
-          {/snippet}
-        </SensorSettings>
+        <SensorSettings part={chipPart} cfg={value.Cfg} onSave={onSaveCfg} hints={$hints} locked={calibrating || recording} />
+      {/if}
+
+      {#if value.ACP !== undefined}
+        <AccelPoses
+          poses={value.ACP}
+          cfg={value.Cfg}
+          onRecord={onCalibrate}
+          {onRefresh}
+          hints={$hints}
+          locked={calibrating || mode === undefined || mode !== 1}
+          bind:busy={recording}
+        />
+      {/if}
+
+      {#if value.MR !== undefined && value.MP !== undefined && value.MY !== undefined}
+        <SensorMountSettings
+          title={$T("widget.imu.mount.title")}
+          mount={{ MR: Number(value.MR), MP: Number(value.MP), MY: Number(value.MY) }}
+          onSave={onSaveMount}
+          locked={calibrating || recording}
+        />
       {/if}
     </div>
   {/if}
