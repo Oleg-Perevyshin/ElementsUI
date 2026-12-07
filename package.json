@@ -1,6 +1,6 @@
 {
   "name": "poe-svelte-ui-lib",
-  "version": "3.19.2",
+  "version": "3.19.3",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Oleg-Perevyshin/ElementsUI.git"
@@ -76,7 +76,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "dompurify": "^3.5.1",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.5.1",
     "maplibre-gl": "^6.21.0",
     "marked": "^18.3.0",
     "prettier": "^3.10.2",

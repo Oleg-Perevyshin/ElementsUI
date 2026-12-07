@@ -82,11 +82,13 @@
     torqueModes?: number[]
   }
 
+  const currentLoopModes = [2, 3]
+
   const motorFields: Field[] = [
     { key: "M_Type", options: ["bldc", "stepper"] },
     { key: "M_PP", min: 1, max: 50, step: 1, decimals: 0 },
     { key: "M_R", unit: "ohm", min: 0.05, max: 200, step: 0.01, decimals: 3 },
-    { key: "M_L", unit: "h", min: 0.00001, max: 0.2, step: 0.0001, decimals: 6 },
+    { key: "M_L", unit: "h", min: 0.00001, max: 0.2, step: 0.0001, decimals: 6, torqueModes: currentLoopModes },
     { key: "M_KV", unit: "kv", min: 0, max: 5000, step: 1, decimals: 1, torqueModes: [0, 1] },
   ]
 
@@ -112,18 +114,18 @@
     { key: "V_Kp", step: 0.0001, decimals: 5 },
     { key: "V_Ki", step: 0.0001, decimals: 4 },
     { key: "V_Ramp", step: 0.0001, decimals: 4 },
+    { key: "S_VTf", unit: "sec", min: 0.0005, max: 0.5, step: 0.001, decimals: 4 },
     { key: "TuneHz", unit: "hz", min: 5, max: 100, step: 1, decimals: 0 },
   ]
 
   const currentFields: Field[] = [
-    { key: "C_Kp", step: 0.001, decimals: 3, torqueModes: [2, 3] },
-    { key: "C_Ki", step: 0.001, decimals: 2, torqueModes: [2, 3] },
+    { key: "C_Kp", step: 0.001, decimals: 3, torqueModes: currentLoopModes },
+    { key: "C_Ki", step: 0.001, decimals: 2, torqueModes: currentLoopModes },
   ]
 
   const sensorFields: Field[] = [
-    { key: "S_Gain", unit: "vpa", step: 0.001, decimals: 5 },
-    { key: "S_VTf", unit: "sec", min: 0.0005, max: 0.5, step: 0.001, decimals: 4 },
-    { key: "S_CTf", unit: "sec", min: 0.00005, max: 0.1, step: 0.0001, decimals: 6 },
+    { key: "S_Gain", unit: "vpa", step: 0.001, decimals: 5, torqueModes: currentLoopModes },
+    { key: "S_CTf", unit: "sec", min: 0.00005, max: 0.1, step: 0.0001, decimals: 6, torqueModes: currentLoopModes },
   ]
 
   const allFields = [...motorFields, ...modeFields, ...limitFields, ...angleFields, ...velocityFields, ...currentFields, ...sensorFields]
@@ -143,23 +145,13 @@
 
   const torqueMode = $derived(edits.M_Torq ?? read("M_Torq"))
   const motorType = $derived(edits.M_Type ?? read("M_Type"))
-  const usesCurrentLoop = $derived(torqueMode === undefined || torqueMode === 2 || torqueMode === 3)
+  const usesCurrentLoop = $derived(torqueMode === undefined || currentLoopModes.includes(torqueMode))
 
   const available = (f: Field) => (f.key === "M_Mod" ? motorType !== 1 : !f.torqueModes || torqueMode === undefined || f.torqueModes.includes(torqueMode))
   const shown = (f: Field) => (available(f) ? edits[f.key] : undefined) ?? read(f.key)
 
   const fieldName = (f: Field) => {
-    const reportedMode = read("M_Torq")
-    const unit =
-      f.key === "V_Lim" && reportedMode !== undefined
-        ? reportedMode === 0
-          ? "volt"
-          : "amp"
-        : f.key === "V_Ramp" && reportedMode !== undefined
-          ? reportedMode === 0
-            ? "vps"
-            : "aps"
-          : f.unit
+    const unit = f.key === "V_Ramp" && torqueMode !== undefined ? (torqueMode === 0 ? "vps" : "aps") : f.unit
     return `${$T(`widget.foc.field.${f.key}`)}${unit ? `, ${$T(`widget.foc.unit.${unit}`)}` : ""}`
   }
   const optionText = (f: Field, v: number | undefined) =>
@@ -388,7 +380,7 @@
       <!-- Регуляторы: угол, скорость (+ полоса автонастройки) и ток в одной открытой карточке -->
       <div class="flex flex-col divide-y divide-(--hairline-color) rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
         <div class="flex flex-col gap-2 p-3" use:hint={{ text: $T("widget.foc.hint.angle"), enabled: $hints }}>
-          <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.foc.section.angle")}</span>
+          <span class="text-[13px] font-semibold">{$T("widget.foc.section.angle")}</span>
           <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[340px]:grid-cols-3">
             {#each angleFields as f (f.key)}
               {@render field(f)}
@@ -396,8 +388,8 @@
           </div>
         </div>
         <div class="flex flex-col gap-2 p-3" use:hint={{ text: $T("widget.foc.hint.velocity"), enabled: $hints }}>
-          <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.foc.section.velocity")}</span>
-          <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2 @[520px]:grid-cols-4">
+          <span class="text-[13px] font-semibold">{$T("widget.foc.section.velocity")}</span>
+          <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2 @[520px]:grid-cols-3">
             {#each velocityFields as f (f.key)}
               {@render field(f)}
             {/each}
@@ -405,7 +397,7 @@
         </div>
         {#if usesCurrentLoop}
           <div class="flex flex-col gap-2 p-3" use:hint={{ text: $T("widget.foc.hint.current"), enabled: $hints }}>
-            <span class="text-[12px] font-semibold text-(--muted-color)">{$T("widget.foc.section.current")}</span>
+            <span class="text-[13px] font-semibold">{$T("widget.foc.section.current")}</span>
             <div class="grid grid-cols-2 items-end gap-x-3 gap-y-2">
               {#each currentFields as f (f.key)}
                 {@render field(f)}
@@ -415,28 +407,29 @@
         {/if}
       </div>
 
-      <!-- Редкие аппаратные настройки датчика тока и фильтров - свёрнуты со сводкой -->
-      <div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
-        <div class="px-3 py-2" use:hint={{ text: $T("widget.foc.hint.sensor"), enabled: $hints }}>
-          <SectionHead title={$T("widget.foc.section.sensor")} summary={summaryOf(sensorFields)} bind:open={sensorOpen} />
-        </div>
-        {#if sensorOpen}
-          <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3" transition:slide={{ duration: 150 }}>
-            <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[400px]:grid-cols-3">
-              {#each sensorFields as f (f.key)}
-                {@render field(f)}
-              {/each}
-            </div>
-            {#if hasOffsets}
-              <div class="grid grid-cols-3 gap-1.5">
-                <SensorReadout label={$T("widget.foc.field.S_OffA")} value={value.S_OffA} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
-                <SensorReadout label={$T("widget.foc.field.S_OffB")} value={value.S_OffB} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
-                <SensorReadout label={$T("widget.foc.field.S_OffC")} value={value.S_OffC} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
-              </div>
-            {/if}
+      {#if usesCurrentLoop}
+        <div class="flex flex-col rounded-[10px] border border-(--hairline-color) bg-(--back-color)">
+          <div class="px-3 py-2" use:hint={{ text: $T("widget.foc.hint.sensor"), enabled: $hints }}>
+            <SectionHead title={$T("widget.foc.section.sensor")} summary={summaryOf(sensorFields)} bind:open={sensorOpen} />
           </div>
-        {/if}
-      </div>
+          {#if sensorOpen}
+            <div class="flex flex-col gap-3 border-t border-(--hairline-color) p-3" transition:slide={{ duration: 150 }}>
+              <div class="grid grid-cols-1 items-end gap-x-3 gap-y-2 @[340px]:grid-cols-2">
+                {#each sensorFields as f (f.key)}
+                  {@render field(f)}
+                {/each}
+              </div>
+              {#if hasOffsets}
+                <div class="grid grid-cols-3 gap-1.5">
+                  <SensorReadout label={$T("widget.foc.field.S_OffA")} value={value.S_OffA} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
+                  <SensorReadout label={$T("widget.foc.field.S_OffB")} value={value.S_OffB} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
+                  <SensorReadout label={$T("widget.foc.field.S_OffC")} value={value.S_OffC} digits={3} unit={$T("widget.foc.unit.volt")} size="sm" />
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       {#if onSave}
         <div class="flex flex-col items-center gap-2">
