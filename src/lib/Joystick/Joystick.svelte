@@ -3,7 +3,7 @@
   import { roundToClean } from "../number"
   import { twMerge } from "tailwind-merge"
   import { accentStyle } from "../accent"
-  import { T } from "../locales/i18n"
+  import { Language, T } from "../locales/i18n"
   import type { IJoystickProps } from "../types"
   import Icon from "../Icon.svelte"
 
@@ -59,8 +59,8 @@
     value = setAxis(value, index, Math.min(axis.maxNum ?? 360, Math.max(axis.minNum ?? -360, roundToClean(axisValue(index) + delta))))
   }
 
-  const sensitivityOptions = [0.01, 0.1, 1.0, 10, 100]
-  let sensitivity = $state(1.0)
+  const sensitivityOptions = [0.1, 1, 5, 10, 25, 50]
+  let sensitivity = $state(1)
 
   let clipPos = Math.cos(Math.PI / directions.length) * 100
   let angle = 360 / directions.length
@@ -131,6 +131,7 @@
             }}
             aria-label={$T("ui.joystick.center")}
             aria-pressed={axisValue(3) == 1}
+            title={help?.info ? $T("ui.joystick.center.info") : undefined}
           >
             {#if buttonIcon}
               <Icon icon={buttonIcon} class="contents" />
@@ -153,6 +154,7 @@
            transition-colors duration-150 hover:border-(--border-color) [&_svg]:h-full [&_svg]:max-h-full [&_svg]:w-full [&_svg]:max-w-full"
           style="background: color-mix(in srgb, var(--bg-color), var(--back-color) 70%);"
           aria-label={$T("ui.joystick.reset")}
+          title={help?.info ? $T("ui.joystick.reset.info") : undefined}
           onclick={() => {
             value = [0, 0, 0, 0]
             emit()
@@ -206,27 +208,19 @@
   {/if}
 
   <!-- Нижняя панель -->
-  <div class="mt-3 flex w-80 flex-col gap-1">
+  <div class="mt-3 flex w-full max-w-80 flex-col gap-1">
     {#if !readonly}
       <div class="flex w-full justify-center rounded-full" role="group" aria-label={$T("ui.joystick.step")}>
         {#each sensitivityOptions as option, index (option)}
           <button
             aria-pressed={option === sensitivity}
-            class={twMerge(`m-0 inline-block min-w-0 flex-1 cursor-pointer items-center px-2 py-1 font-semibold shadow-sm transition-all duration-300
+            class={`m-0 min-w-0 flex-1 cursor-pointer px-1 py-1 text-center text-sm font-semibold whitespace-nowrap shadow-sm transition-all duration-300
             select-none hover:shadow-md
-            ${option === sensitivity && sensitivity !== null ? "z-10 bg-(--bg-color) text-(--on-accent)" : "bg-(--back-color)"}
-            ${sensitivityOptions.length > 0 && index === 0 ? "rounded-l-2xl" : ""} ${index === sensitivityOptions.length - 1 ? "rounded-r-2xl" : ""}`)}
-            onclick={() => {
-              sensitivity = option
-            }}
+            ${option === sensitivity ? "z-10 bg-(--bg-color) text-(--on-accent)" : "bg-(--back-color)"}
+            ${index === 0 ? "rounded-l-2xl" : ""} ${index === sensitivityOptions.length - 1 ? "rounded-r-2xl" : ""}`}
+            onclick={() => (sensitivity = option)}
           >
-            <span class="flex flex-row items-center justify-center gap-4">
-              {#if option}
-                <div class="flex-1">
-                  {option}
-                </div>
-              {/if}
-            </span>
+            {option.toLocaleString($Language)}
           </button>
         {/each}
       </div>

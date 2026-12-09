@@ -227,6 +227,10 @@
   const fieldState = $derived(
     disabled ? "cursor-not-allowed border-(--hairline-color) bg-(--container-color) text-(--faint-color)" : "hover:border-(--faint-color)",
   )
+  const contentAlignment = $derived(twMerge(componentClass).match(/(?:^|\s)text-(left|center|right)(?=\s|$)/)?.[1])
+  const contentJustify = $derived(
+    contentAlignment === "center" ? "justify-center" : contentAlignment === "right" ? "justify-end" : contentAlignment === "left" ? "justify-start" : "",
+  )
 </script>
 
 <div class={twMerge(`flex w-full flex-col gap-1`, wrapperClass)}>
@@ -257,7 +261,7 @@
         aria-activedescendant={isOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined}
         {disabled}
       >
-        <span class="flex min-w-0 flex-1 items-center gap-2 {valueText ? '' : 'text-(--faint-color)'} {componentClass}">
+        <span class={twMerge("flex min-w-0 flex-1 items-center gap-2", valueText ? "" : "text-(--faint-color)", componentClass, contentJustify)}>
           <Icon icon={current?.icon} class={OPTION_ICON} />
           <span class="min-w-0 truncate">{valueText || $Tr("common.select_tag")}</span>
         </span>
@@ -303,7 +307,7 @@
     {:else if shownType === "radio"}
       <!-- Радиокнопки в строку (переносятся, если не помещаются): одна точка табуляции на группу, стрелки выбирают соседний вариант -->
       <div
-        class="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 {componentClass}"
+        class={twMerge("flex w-full flex-wrap items-center gap-x-4 gap-y-1.5", componentClass, contentJustify)}
         role="radiogroup"
         aria-labelledby={label?.name ? `${uid}-label` : undefined}
         aria-disabled={disabled || undefined}
@@ -353,7 +357,7 @@
           <!-- Обёртка - позиционирующий предок подсказки; без overflow-hidden у группы, чтобы подсказка не обрезалась -->
           <div class="relative flex {fitContent ? '' : 'min-w-0 flex-1'}" style={accentStyle(option.accent)}>
             <button
-              class="flex h-8 w-full min-w-0 items-center justify-center {compactButtons
+              class="flex h-8 w-full min-w-0 items-center {contentJustify || 'justify-center'} {compactButtons
                 ? 'px-1'
                 : 'px-3'} py-2 text-[13px] font-semibold transition-colors duration-150
                {index === 0 ? 'rounded-l-[9px]' : ''} {index === options.length - 1 ? 'rounded-r-[9px]' : ''}
@@ -408,7 +412,7 @@
           {#each visibleOptions as option, index (option.id ?? index)}
             <div
               id={optionId(index)}
-              class="flex h-8 w-full items-center rounded-md px-2.5 text-left text-[14px] transition-colors duration-150
+              class="flex h-8 w-full items-center rounded-md px-2.5 text-left text-[14px] transition-colors duration-150 {contentJustify}
                 {isSelected(option)
                 ? 'bg-(--accent-soft) font-semibold text-(--accent-text)'
                 : index === activeIndex

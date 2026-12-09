@@ -128,7 +128,8 @@
 <summary>⚙️ Копии словаря и словарь устройства</summary>
 
 - `poe_cmd.h` прошивок генерируется из `poe_cmd.yaml` командой `npm run Generate` (`src/lib/dictionaries/firmware/poe_cmd.h`, вручную не править). В прошивках лежат копии словаря `.framework/poe_cmd.yaml` и заголовка, сборка сверяет их между собой.
-- Часть аргументов словаря - задел, прошивки их пока не обрабатывают: `SystemBackup`, `ModuleBindKey`, `ModList`, `ModuleMode`, `ModuleTelemetry2-ModuleTelemetry5`, `FirmwareUpgradeError`, `MotionVelocity`, `MotionAngle`, `OrientationOffset`, `OrientationAccelCalibrate`, `OrientationMagCalibrate`, `OrientationGyroscopeCalibrate`. Коды у них закреплены и не меняются. Такой аргумент модуль примет, но ответа не будет, поэтому в примерах берут реальные команды (`ModuleConfig`, `ModuleInfo`, `SystemFileSystem`).
+- Набор команд зависит от модуля и его прошивки. Например, ядро стабилизации 00.00.491-10 принимает `SET OrientationOffset` с `{"GMBL.Joy": [Pitch, Yaw, Roll, btn]}` для задания смещения или `{"Center": 1}` для возврата в центр.
+- Словарь также закрепляет коды команд, зарезервированных для будущих реализаций. Поддержку конкретной команды проверяйте по таблице API модуля.
 - Словарь один на стек: прошивки собираются с его копией, поэтому приложения берут встроенный `DEFAULT_DICTIONARY`. Объект словаря (`createDictionary(codes)`): `code(имя)`, `name(код)`, `header(код)`, `har(заголовок, команда, ответ)`.
 - Команду, которой нет в словаре, задают числом: `code` и `har` принимают код строкой, десятичный или HEX (`"4097"`, `"0x1001"`), а `name` для неизвестного кода возвращает его же числом строкой, так что запись «туда и обратно» сходится.
 - Такой словарь принимают `encodeHar`, `decodeHar`, `encodeWsEnvelope`, `decodeWsEnvelope`, `encodeXPoeDebugFrame` (последний аргумент), `createXPoeDebugParser({ dictionary })` и связь `GUIRenderer` (поле `dictionary`). Без него берётся встроенный.

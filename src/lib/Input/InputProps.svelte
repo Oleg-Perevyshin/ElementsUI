@@ -5,10 +5,9 @@
   import translations from "../locales/constructor"
   import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "../locales/languages"
   import type { IInputProps, IOption, UIComponent } from "../types"
-  import { createPropsEditor, optionByClass, type PropertyChange } from "../propsEditor"
+  import { createPropsEditor, type PropertyChange } from "../propsEditor"
   import * as UI from ".."
   import { optionsStore } from "../options"
-  import { twMerge } from "tailwind-merge"
   import Library from "../libIcons/Library.svelte"
   import CommonSnippets from "../CommonSnippets.svelte"
   import PropsGroup from "../PropsGroup.svelte"
@@ -133,16 +132,6 @@
           onUpdate={(value) => edit.set("textareaRows", Number(value))}
         />
       {/if}
-      {#if properties.type !== "password"}
-        <UI.Select
-          label={{ name: $T("constructor.props.align.content") }}
-          help={{ info: $T("constructor.props.align.content.info") }}
-          options={$optionsStore.TEXT_ALIGN_OPTIONS}
-          type="buttons"
-          value={optionByClass($optionsStore.TEXT_ALIGN_OPTIONS, properties.componentClass)?.value ?? "text-left"}
-          onUpdate={(align) => edit.set("componentClass", twMerge(properties.componentClass, align))}
-        />
-      {/if}
     {:else if properties.type === "number"}
       {#if !properties.readonly && !properties.disabled}
         <CommonSnippets
@@ -198,6 +187,7 @@
   <PropsGroup label={$T("constructor.props.group.appearance")}>
     <CommonSnippets snippet="Label" {component} {onPropertyChange} />
     <CommonSnippets snippet="LabelAlign" {component} {onPropertyChange} />
+    <CommonSnippets snippet="ContentAlign" {component} {onPropertyChange} />
     <UI.Select
       label={{ name: $T("constructor.props.autocomplete") }}
       help={{ info: $T("constructor.props.autocomplete.info") }}

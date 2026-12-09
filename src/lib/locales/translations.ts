@@ -1506,7 +1506,17 @@ const translations = {
   "ui.joystick.roll_left": { ru: "Крен влево", en: "Roll left", zh: "向左滚转" },
   "ui.joystick.roll_right": { ru: "Крен вправо", en: "Roll right", zh: "向右滚转" },
   "ui.joystick.center": { ru: "Центральная кнопка", en: "Center button", zh: "中心按钮" },
+  "ui.joystick.center.info": {
+    ru: "Переключает флаг между 0 и 1. Значения осей остаются прежними.",
+    en: "Toggles the flag between 0 and 1 while keeping the axis values.",
+    zh: "在 0 和 1 之间切换标志，保留各轴的值。",
+  },
   "ui.joystick.reset": { ru: "Сбросить в 0", en: "Reset to 0", zh: "归零" },
+  "ui.joystick.reset.info": {
+    ru: "Обнуляет все оси и флаг центральной кнопки.",
+    en: "Resets all axes and the center button flag to zero.",
+    zh: "将所有轴和中心按钮的标志归零。",
+  },
   "ui.joystick.step": { ru: "Шаг", en: "Step", zh: "步长" },
   "ui.invalid_format": { ru: "Неверный формат", en: "Invalid format", zh: "格式无效" },
   "ui.close": { ru: "Закрыть", en: "Close", zh: "关闭" },

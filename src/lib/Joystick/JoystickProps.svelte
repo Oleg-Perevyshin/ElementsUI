@@ -5,6 +5,7 @@
   import type { UIComponent, IJoystickProps } from "../types"
   import { createPropsEditor, type PropertyChange } from "../propsEditor"
   import { ICONS } from "../icons"
+  import ArgumentSelect from "../ArgumentSelect.svelte"
   import CommonSnippets from "../CommonSnippets.svelte"
   import PropsGroup from "../PropsGroup.svelte"
 
@@ -23,8 +24,8 @@
 <div class="flex flex-col gap-2">
   <PropsGroup label={$T("constructor.props.group.general")}>
     <CommonSnippets snippet="Access" {component} {onPropertyChange} />
-    <CommonSnippets snippet="Variable" {VARIABLE_OPTIONS} {component} {onPropertyChange} />
-    <CommonSnippets snippet="EventHandlerArgument" {component} {onPropertyChange} />
+    <ArgumentSelect value={component.eventHandler?.Argument} onUpdate={(Argument) => onPropertyChange({ eventHandler: { Argument } })} />
+    <CommonSnippets snippet="Variable" {VARIABLE_OPTIONS} variableHelp={$T("constructor.props.joystick.variable.info")} {component} {onPropertyChange} />
   </PropsGroup>
   <PropsGroup label={$T("constructor.props.group.content")}>
     <CommonSnippets snippet="Label" {component} {onPropertyChange} />

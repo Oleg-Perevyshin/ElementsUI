@@ -31,13 +31,26 @@
     component,
     onPropertyChange,
     VARIABLE_OPTIONS = [],
+    variableHelp,
     initialValue,
   }: {
     snippet:
-      "Variable" | "Access" | "Accent" | "Label" | "LabelAlign" | "Disabled" | "EventHandlerArgument" | "IconsLib" | "Readonly" | "BitModeInfo" | "MinMaxStep"
+      | "Variable"
+      | "Access"
+      | "Accent"
+      | "Label"
+      | "LabelAlign"
+      | "ContentAlign"
+      | "Disabled"
+      | "EventHandlerArgument"
+      | "IconsLib"
+      | "Readonly"
+      | "BitModeInfo"
+      | "MinMaxStep"
     component: UI.UIComponent
     onPropertyChange: (change: PropertyChange<object>) => void
     VARIABLE_OPTIONS?: { id: string; value: string; name: string }[]
+    variableHelp?: string
     /* Accent: { exclude?: значения, которые не предлагать }; MinMaxStep: { number, bitMode?, onUpdate }; IconsLib: IconsLibValue */
     initialValue?: any
   } = $props()
@@ -46,6 +59,7 @@
   type AnyProps = {
     id?: string
     wrapperClass?: string
+    componentClass?: string
     accent?: AccentColor
     disabled?: boolean
     readonly?: boolean
@@ -59,6 +73,10 @@
   const alignOptions: IOption<string>[] = $derived(
     component.type === "Accordion" ? $optionsStore.JUSTIFY_ALIGN_OPTIONS : $optionsStore.TEXT_ALIGN_OPTIONS.slice(0, -1),
   )
+  const contentAlignOptions = $derived(
+    component.type === "Input" && properties.type === "text-area" ? $optionsStore.TEXT_ALIGN_OPTIONS : $optionsStore.TEXT_ALIGN_OPTIONS.slice(0, -1),
+  )
+  const defaultContentAlign = $derived(component.type === "Select" && properties.type === "buttons" ? "text-center" : "text-left")
 
   let showIconLib = $state(false)
 </script>
@@ -152,7 +170,7 @@
 {#if snippet === "Variable"}
   <UI.Select
     label={{ name: $T("constructor.props.variable") }}
-    help={{ info: $T("constructor.props.variable.info") }}
+    help={{ info: variableHelp ?? $T("constructor.props.variable.info") }}
     type="input"
     maxlength={KEY_MAX_LEN}
     options={VARIABLE_OPTIONS}
@@ -196,7 +214,23 @@
     type="buttons"
     value={optionByClass(alignOptions, properties[alignKey]?.class)?.value}
     options={alignOptions}
-    onUpdate={(align) => onPropertyChange({ properties: { [alignKey]: { ...properties[alignKey], class: twMerge(properties[alignKey]?.class, align) } } })}
+    onUpdate={(align) => {
+      const current = properties[alignKey]
+      const classes =
+        alignKey === "label" && component.type !== "Accordion"
+          ? current?.class?.replace(/(^|\s)justify-(start|center|end|between|around|evenly|stretch|normal)(?=\s|$)/g, "")
+          : current?.class
+      onPropertyChange({ properties: { [alignKey]: { ...current, class: twMerge(classes, align) } } })
+    }}
+  />
+{:else if snippet === "ContentAlign"}
+  <UI.Select
+    label={{ name: $T("constructor.props.align.content") }}
+    help={{ info: $T(component.type === "Select" ? "constructor.props.select.align.info" : "constructor.props.align.content.info") }}
+    type="buttons"
+    value={optionByClass(contentAlignOptions, properties.componentClass)?.value ?? defaultContentAlign}
+    options={contentAlignOptions}
+    onUpdate={(align) => edit.set("componentClass", twMerge(properties.componentClass, align))}
   />
 {:else if snippet === "Disabled"}
   {@render Flag($T("constructor.props.disabled"), "disabled")}

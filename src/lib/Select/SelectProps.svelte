@@ -3,7 +3,7 @@
   import { getContext } from "svelte"
   import { Language, T } from "../locales/i18n"
   import type { UIComponent, ISelectProps, IOption } from "../types"
-  import { createPropsEditor, optionByClass, type PropertyChange } from "../propsEditor"
+  import { createPropsEditor, type PropertyChange } from "../propsEditor"
   import * as UI from ".."
   import ButtonDelete from "../libIcons/ButtonDelete.svelte"
   import ButtonAdd from "../libIcons/ButtonAdd.svelte"
@@ -14,7 +14,6 @@
   import PropsListModal from "../PropsListModal.svelte"
   import PropsListHeader from "../PropsListHeader.svelte"
   import { localizeText } from "../locales/localize"
-  import { twMerge } from "tailwind-merge"
 
   const {
     component,
@@ -36,7 +35,6 @@
   /* Диапазон битов bitMode; без range в свойствах - один нулевой бит */
   const bitRange = $derived(component.properties.range ?? { start: 0, end: 0 })
   const bitMax = $derived(Math.pow(2, bitRange.end - bitRange.start + 1) - 1)
-  const contentAlignOptions = $derived($optionsStore.TEXT_ALIGN_OPTIONS.slice(0, -1))
 
   /* Argument пуст - поле ниже лишь визуально показывает "ModuleConfig", реальное значение нужно проставить в состояние */
   $effect(() => {
@@ -85,14 +83,7 @@
   <PropsGroup label={$T("constructor.props.group.appearance")}>
     <CommonSnippets snippet="Label" {component} {onPropertyChange} />
     <CommonSnippets snippet="LabelAlign" {component} {onPropertyChange} />
-    <UI.Select
-      label={{ name: $T("constructor.props.align.content") }}
-      help={{ info: $T("constructor.props.select.align.info") }}
-      type="buttons"
-      value={optionByClass(contentAlignOptions, component.properties.componentClass)?.value ?? "text-left"}
-      options={contentAlignOptions}
-      onUpdate={(align) => edit.set("componentClass", twMerge(component.properties.componentClass, align))}
-    />
+    <CommonSnippets snippet="ContentAlign" {component} {onPropertyChange} />
     <UI.Switch
       label={{ name: $T("constructor.props.bitMode") }}
       help={{ info: $T("constructor.props.bitMode.info") }}
