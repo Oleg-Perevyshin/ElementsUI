@@ -39,6 +39,9 @@ export const WIDGET_FIELDS = {
     RunCnt: num,
     DevName: text,
     BindKey: text /* ключ привязки: метка роли модуля, по ней ядро изделия связывает с ним свою сущность (ось подвеса, датчик) */,
+    ModCap: num,
+    ModCapNow: num,
+    ModCapMax: num,
     HostName: text,
     WebUser: text,
     WebPsw: text,
@@ -324,6 +327,16 @@ export const DEVICE_INFO_DEFAULT_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = [
   "WebUser",
   "WebPsw",
 ]
+
+/* В старых макетах поле отсутствует в show. Возможность определяется ответом прошивки. */
+export const deviceInfoHasModuleCapacity = (value: Partial<IWidgetDeviceInfoConfig>) =>
+  (value.ModCap ?? 0) >= 1 && (value.ModCapNow ?? 0) >= 1 && (value.ModCapMax ?? 0) >= 1
+
+export const deviceInfoSaveFields = (show: readonly (keyof IWidgetDeviceInfoConfig)[] | undefined, value: Partial<IWidgetDeviceInfoConfig>) => {
+  const fields = WIDGET_SAVE_FIELDS.WidgetDeviceInfo.filter((field) => (show ?? DEVICE_INFO_DEFAULT_FIELDS).includes(field))
+  if (deviceInfoHasModuleCapacity(value)) fields.push("ModCap")
+  return fields
+}
 
 /* Ключ поля на устройстве; пустой префикс - ключ без группы */
 export const widgetKey = (prefix: string, field: string, keys?: Partial<Record<string, string>>) => `${prefix ? `${prefix}.` : ""}${keys?.[field] || field}`

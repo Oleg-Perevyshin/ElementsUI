@@ -10,7 +10,7 @@
     GUI_GRID,
     WIDGET_FIELDS,
     WIDGET_SAVE_FIELDS,
-    DEVICE_INFO_DEFAULT_FIELDS,
+    deviceInfoSaveFields,
     commandPacket,
     isWidgetType,
     readBits,
@@ -563,19 +563,12 @@
         {@const WidgetDeviceInfo = views.WidgetDeviceInfo}
         {@const props = component.properties}
         {@const prefix = widgetPrefixes(component.type, props)[0]}
+        {@const deviceInfo = fields(component, prefix, WIDGET_FIELDS.WidgetDeviceInfo)}
         <WidgetDeviceInfo
           {...props}
-          value={fields(component, prefix, WIDGET_FIELDS.WidgetDeviceInfo)}
+          value={deviceInfo}
           persistKey={persist(component)}
-          onSave={locked
-            ? undefined
-            : (info) =>
-                saveFields(
-                  prefix,
-                  WIDGET_SAVE_FIELDS.WidgetDeviceInfo.filter((field) => (props.show ?? DEVICE_INFO_DEFAULT_FIELDS).includes(field)),
-                  info,
-                  props.keys,
-                )}
+          onSave={locked ? undefined : (info) => saveFields(prefix, deviceInfoSaveFields(props.show, deviceInfo), info, props.keys)}
           onRestart={locked ? undefined : () => send(props.restartCommand?.header || "SET", props.restartCommand?.argument || "SystemRestart", {})}
           onFactoryReset={locked ? undefined : () => send(props.resetCommand?.header || "SET", props.resetCommand?.argument || "SystemResetStorage", {})}
         />

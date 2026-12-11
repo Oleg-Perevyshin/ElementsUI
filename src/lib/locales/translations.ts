@@ -230,6 +230,17 @@ const translations = {
   "widget.info.web_psw": { ru: "Пароль Web", en: "Web password", zh: "Web 密码" },
   "widget.info.bus_id": { ru: "Адрес на шине", en: "Bus address", zh: "总线地址" },
   "widget.info.bind_key": { ru: "Ключ привязки", en: "Binding key", zh: "绑定键" },
+  "widget.info.mod_capacity": { ru: "Ёмкость списка модулей", en: "Module list capacity", zh: "模块列表容量" },
+  "widget.info.mod_capacity_pending": {
+    ru: "Изменение вступит в силу после перезагрузки.",
+    en: "The change takes effect after a restart.",
+    zh: "更改将在重启后生效。",
+  },
+  "widget.info.hint.mod_capacity": {
+    ru: "Максимальное число записей в списке, включая само устройство. Сохраните значение и перезагрузите устройство.",
+    en: "Maximum number of entries, including the device itself. Save the value and restart the device.",
+    zh: "列表最多可容纳的条目数，包括设备本身。保存设置后重启设备。",
+  },
   "widget.info.mode": { ru: "Режим работы", en: "Operating mode", zh: "工作模式" },
   "widget.info.mode.off": { ru: "Выкл", en: "Off", zh: "关闭" },
   "widget.info.mode.work": { ru: "Работа", en: "Work", zh: "工作" },

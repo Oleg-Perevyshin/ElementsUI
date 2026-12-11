@@ -6,7 +6,7 @@
   import { twMerge } from "tailwind-merge"
   import * as UI from ".."
   import type { IWidgetDeviceInfoConfig, IWidgetDeviceInfoProps } from "../types"
-  import { DEVICE_INFO_DEFAULT_FIELDS, VARIABLE_KEY_REGEXP } from "../gui"
+  import { DEVICE_INFO_DEFAULT_FIELDS, VARIABLE_KEY_REGEXP, deviceInfoHasModuleCapacity } from "../gui"
   import DeviceInfoIcon from "./DeviceInfoIcon.svelte"
   import RestartIcon from "./RestartIcon.svelte"
   import WidgetHeader from "../WidgetHeader.svelte"
@@ -46,6 +46,9 @@
     RunCnt: 0,
     DevName: "",
     BindKey: "",
+    ModCap: 0,
+    ModCapNow: 0,
+    ModCapMax: 0,
     HostName: "",
     WebUser: "",
     WebPsw: "",
@@ -92,7 +95,11 @@
   const shown = $derived(new Set(show ?? DEVICE_INFO_DEFAULT_FIELDS))
   const idFields = $derived((["DevID", "DevBusID", "DevFW", "RunCnt"] as const).filter((field) => shown.has(field)))
   const hasReadonly = $derived(shown.has("DevSN") || idFields.length > 0 || shown.has("StaIP") || shown.has("ApIP"))
-  const hasEditable = $derived((["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as const).some((field) => shown.has(field)))
+  const showModuleCapacity = $derived(deviceInfoHasModuleCapacity(value ?? {}))
+  const invalidModuleCapacity = $derived(showModuleCapacity && (!Number.isInteger(info.ModCap) || info.ModCap < 1 || info.ModCap > info.ModCapMax))
+  const hasEditable = $derived(
+    showModuleCapacity || (["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as const).some((field) => shown.has(field)),
+  )
   const nameMissing = $derived(shown.has("DevName") && !String(info.DevName ?? "").trim())
   /* Адрес на шине - 4 знака HEX, как в журнале терминала */
   const busId = $derived(info.DevBusID ? Number(info.DevBusID).toString(16).toUpperCase().padStart(4, "0") : "")
@@ -115,7 +122,7 @@
 
   /* Без onSave отправлять некуда: правки остаются несохранёнными, а не помечаются сохранёнными */
   const save = () => {
-    if (!onSave || nameMissing) return
+    if (!onSave || nameMissing || invalidModuleCapacity) return
     onSave($state.snapshot(info))
     savedSnapshot = JSON.stringify(info)
   }
@@ -224,6 +231,21 @@
                 />
               </div>
             {/if}
+            {#if showModuleCapacity}
+              <div use:hint={{ text: $T("widget.info.hint.mod_capacity"), enabled: $hints }}>
+                <UI.Input
+                  type="number"
+                  label={{ name: $T("widget.info.mod_capacity") }}
+                  value={info.ModCap}
+                  readonly={readOnly}
+                  number={{ minNum: 1, maxNum: info.ModCapMax, step: 1, decimals: 0 }}
+                  onUpdate={(capacity) => (info.ModCap = Number(capacity))}
+                />
+                {#if value && value.ModCap !== value.ModCapNow}
+                  <p class="mt-1 text-[12px] text-(--muted-color)">{$T("widget.info.mod_capacity_pending")}</p>
+                {/if}
+              </div>
+            {/if}
             {#if shown.has("HostName")}
               <!-- Прошивка хранит имя без домена, ".local" добавляет mDNS - показываем его как неизменяемую часть адреса -->
               <div class="flex min-w-0 items-end gap-1.5" use:hint={{ text: $T("widget.info.hint.host"), enabled: $hints }}>
@@ -306,7 +328,7 @@
             wrapperClass="w-40"
             variant="primary"
             content={{ name: $T("widget.common.save") }}
-            disabled={!isDirty || !onSave || nameMissing}
+            disabled={!isDirty || !onSave || nameMissing || invalidModuleCapacity}
             onClick={save}
           />
         </div>

@@ -29,6 +29,19 @@ test("поля виджета: ключи с префиксом и переоп�
   assert.deepEqual(gui.widgetPrefixes("WidgetFirmware", {}), ["CFG"])
 })
 
+test("ёмкость списка модулей сохраняется даже из старого макета, если её поддерживает прошивка", () => {
+  const show = ["DevName"]
+  const old = { DevName: "Pico" }
+  const current = { ...old, ModCap: 8, ModCapNow: 6, ModCapMax: 16 }
+  assert.equal(gui.deviceInfoHasModuleCapacity(old), false)
+  assert.deepEqual(gui.deviceInfoSaveFields(show, old), ["DevName"])
+  assert.equal(gui.deviceInfoHasModuleCapacity(current), true)
+  assert.deepEqual(gui.widgetPacket("CFG", gui.deviceInfoSaveFields(show, current), current), {
+    "CFG.DevName": "Pico",
+    "CFG.ModCap": 8,
+  })
+})
+
 test("датчики и фильтр: группы по умолчанию, режим в битах 0-1 Cfg, калибровка меняет только режим, параметры по алгоритму", async () => {
   assert.deepEqual(gui.widgetPrefixes("WidgetAHRS", {}), ["AHRF"])
   assert.deepEqual(gui.widgetPrefixes("WidgetIMU", { id: "" }), ["IMUF"])
