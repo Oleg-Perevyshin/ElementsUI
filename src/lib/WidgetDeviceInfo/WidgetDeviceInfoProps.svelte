@@ -11,9 +11,7 @@
   import { optionsStore } from "../options"
   import ArgumentSelect from "../ArgumentSelect.svelte"
 
-  const DEVICE_INFO_KEYS = (Object.keys(WIDGET_FIELDS.WidgetDeviceInfo) as (keyof IWidgetDeviceInfoConfig)[]).filter(
-    (key) => key !== "ModCap" && key !== "ModCapNow" && key !== "ModCapMax",
-  )
+  const DEVICE_INFO_KEYS = Object.keys(WIDGET_FIELDS.WidgetDeviceInfo) as (keyof IWidgetDeviceInfoConfig)[]
 
   const {
     component,

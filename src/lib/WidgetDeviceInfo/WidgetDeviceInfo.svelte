@@ -6,7 +6,7 @@
   import { twMerge } from "tailwind-merge"
   import * as UI from ".."
   import type { IWidgetDeviceInfoConfig, IWidgetDeviceInfoProps } from "../types"
-  import { DEVICE_INFO_DEFAULT_FIELDS, VARIABLE_KEY_REGEXP, deviceInfoHasModuleCapacity } from "../gui"
+  import { DEVICE_INFO_DEFAULT_FIELDS, DEVICE_INFO_MODULE_CAPACITY_MAX, VARIABLE_KEY_REGEXP, isDeviceInfoModuleCapacity } from "../gui"
   import DeviceInfoIcon from "./DeviceInfoIcon.svelte"
   import RestartIcon from "./RestartIcon.svelte"
   import WidgetHeader from "../WidgetHeader.svelte"
@@ -47,8 +47,6 @@
     DevName: "",
     BindKey: "",
     ModCap: 0,
-    ModCapNow: 0,
-    ModCapMax: 0,
     HostName: "",
     WebUser: "",
     WebPsw: "",
@@ -95,8 +93,8 @@
   const shown = $derived(new Set(show ?? DEVICE_INFO_DEFAULT_FIELDS))
   const idFields = $derived((["DevID", "DevBusID", "DevFW", "RunCnt"] as const).filter((field) => shown.has(field)))
   const hasReadonly = $derived(shown.has("DevSN") || idFields.length > 0 || shown.has("StaIP") || shown.has("ApIP"))
-  const showModuleCapacity = $derived(deviceInfoHasModuleCapacity(value ?? {}))
-  const invalidModuleCapacity = $derived(showModuleCapacity && (!Number.isInteger(info.ModCap) || info.ModCap < 1 || info.ModCap > info.ModCapMax))
+  const showModuleCapacity = $derived(shown.has("ModCap") && isDeviceInfoModuleCapacity(value?.ModCap))
+  const invalidModuleCapacity = $derived(showModuleCapacity && !isDeviceInfoModuleCapacity(info.ModCap))
   const hasEditable = $derived(
     showModuleCapacity || (["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as const).some((field) => shown.has(field)),
   )
@@ -238,12 +236,9 @@
                   label={{ name: $T("widget.info.mod_capacity") }}
                   value={info.ModCap}
                   readonly={readOnly}
-                  number={{ minNum: 1, maxNum: info.ModCapMax, step: 1, decimals: 0 }}
+                  number={{ minNum: 1, maxNum: DEVICE_INFO_MODULE_CAPACITY_MAX, step: 1, decimals: 0 }}
                   onUpdate={(capacity) => (info.ModCap = Number(capacity))}
                 />
-                {#if value && value.ModCap !== value.ModCapNow}
-                  <p class="mt-1 text-[12px] text-(--muted-color)">{$T("widget.info.mod_capacity_pending")}</p>
-                {/if}
               </div>
             {/if}
             {#if shown.has("HostName")}

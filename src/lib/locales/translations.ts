@@ -231,11 +231,6 @@ const translations = {
   "widget.info.bus_id": { ru: "Адрес на шине", en: "Bus address", zh: "总线地址" },
   "widget.info.bind_key": { ru: "Ключ привязки", en: "Binding key", zh: "绑定键" },
   "widget.info.mod_capacity": { ru: "Ёмкость списка модулей", en: "Module list capacity", zh: "模块列表容量" },
-  "widget.info.mod_capacity_pending": {
-    ru: "Изменение вступит в силу после перезагрузки.",
-    en: "The change takes effect after a restart.",
-    zh: "更改将在重启后生效。",
-  },
   "widget.info.hint.mod_capacity": {
     ru: "Максимальное число записей в списке, включая само устройство. Сохраните значение и перезагрузите устройство.",
     en: "Maximum number of entries, including the device itself. Save the value and restart the device.",

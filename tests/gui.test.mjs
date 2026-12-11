@@ -17,6 +17,7 @@ test("поля виджета: ключи с префиксом и переоп�
   assert.deepEqual(packet, {
     "CFG.Name": "Hub",
     "CFG.BindKey": undefined,
+    "CFG.ModCap": undefined,
     "CFG.HostName": "hub",
     "CFG.WebUser": undefined,
     "CFG.WebPsw": undefined,
@@ -29,16 +30,18 @@ test("поля виджета: ключи с префиксом и переоп�
   assert.deepEqual(gui.widgetPrefixes("WidgetFirmware", {}), ["CFG"])
 })
 
-test("ёмкость списка модулей сохраняется даже из старого макета, если её поддерживает прошивка", () => {
-  const show = ["DevName"]
+test("ёмкость списка модулей сохраняется при включённом поле и наличии ключа у прошивки", () => {
+  const show = ["DevName", "ModCap"]
   const old = { DevName: "Pico" }
-  const current = { ...old, ModCap: 8, ModCapNow: 6, ModCapMax: 16 }
-  assert.equal(gui.deviceInfoHasModuleCapacity(old), false)
+  const keys = { ModCap: "ListSize" }
+  const { get } = store({ "CFG.DevName": "Pico", "CFG.ListSize": 8 })
+  const current = gui.readWidgetFields(get, "CFG", gui.WIDGET_FIELDS.WidgetDeviceInfo, keys)
   assert.deepEqual(gui.deviceInfoSaveFields(show, old), ["DevName"])
-  assert.equal(gui.deviceInfoHasModuleCapacity(current), true)
-  assert.deepEqual(gui.widgetPacket("CFG", gui.deviceInfoSaveFields(show, current), current), {
+  assert.deepEqual(gui.deviceInfoSaveFields(["DevName"], current), ["DevName"])
+  assert.ok(gui.deviceInfoSaveFields(undefined, current).includes("ModCap"))
+  assert.deepEqual(gui.widgetPacket("CFG", gui.deviceInfoSaveFields(show, current), current, keys), {
     "CFG.DevName": "Pico",
-    "CFG.ModCap": 8,
+    "CFG.ListSize": 8,
   })
 })
 

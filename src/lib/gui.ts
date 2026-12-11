@@ -40,8 +40,6 @@ export const WIDGET_FIELDS = {
     DevName: text,
     BindKey: text /* ключ привязки: метка роли модуля, по ней ядро изделия связывает с ним свою сущность (ось подвеса, датчик) */,
     ModCap: num,
-    ModCapNow: num,
-    ModCapMax: num,
     HostName: text,
     WebUser: text,
     WebPsw: text,
@@ -305,12 +303,22 @@ export const widgetPrefixes = (type: WidgetFieldsType, props: { id?: string; gro
 /* Поля, которые виджет сохраняет одним SET ModuleConfig; остальные только читаются */
 export const WIDGET_SAVE_FIELDS = {
   WidgetWiFi: Object.keys(WIDGET_FIELDS.WidgetWiFi) as (keyof IWidgetWiFiConfig)[],
-  WidgetDeviceInfo: ["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
+  WidgetDeviceInfo: ["DevName", "BindKey", "ModCap", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
   WidgetRGBStrip: ["Count", "Model", "Order"] as (keyof IWidgetRGBStripConfig)[],
 }
 
-/* Поля main_config, которые есть у каждой прошивки: весь набор STM, у ESP он тоже есть; заглушка GUI облака показывает их у любого устройства */
-export const DEVICE_INFO_COMMON_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = ["DevSN", "DevName", "BindKey", "DevBusID", "DevFW", "RunCnt", "Mode", "SCLL"]
+/* Общий набор STM и ESP для заглушки GUI. ModCap показывается при поддержке прошивкой. */
+export const DEVICE_INFO_COMMON_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = [
+  "DevSN",
+  "DevName",
+  "BindKey",
+  "ModCap",
+  "DevBusID",
+  "DevFW",
+  "RunCnt",
+  "Mode",
+  "SCLL",
+]
 
 /* Поля WidgetDeviceInfo без своего выбора (show): набор ESP-шлюза */
 export const DEVICE_INFO_DEFAULT_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = [
@@ -322,21 +330,22 @@ export const DEVICE_INFO_DEFAULT_FIELDS: (keyof IWidgetDeviceInfoConfig)[] = [
   "ApIP",
   "DevName",
   "BindKey",
+  "ModCap",
   "Mode",
   "HostName",
   "WebUser",
   "WebPsw",
 ]
 
-/* В старых макетах поле отсутствует в show. Возможность определяется ответом прошивки. */
-export const deviceInfoHasModuleCapacity = (value: Partial<IWidgetDeviceInfoConfig>) =>
-  (value.ModCap ?? 0) >= 1 && (value.ModCapNow ?? 0) >= 1 && (value.ModCapMax ?? 0) >= 1
+/* Диапазон CFG.ModCap из main_config в ProdFactory-ESP */
+export const DEVICE_INFO_MODULE_CAPACITY_MAX = 16
+export const isDeviceInfoModuleCapacity = (value: unknown) =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= DEVICE_INFO_MODULE_CAPACITY_MAX
 
-export const deviceInfoSaveFields = (show: readonly (keyof IWidgetDeviceInfoConfig)[] | undefined, value: Partial<IWidgetDeviceInfoConfig>) => {
-  const fields = WIDGET_SAVE_FIELDS.WidgetDeviceInfo.filter((field) => (show ?? DEVICE_INFO_DEFAULT_FIELDS).includes(field))
-  if (deviceInfoHasModuleCapacity(value)) fields.push("ModCap")
-  return fields
-}
+export const deviceInfoSaveFields = (show: readonly (keyof IWidgetDeviceInfoConfig)[] | undefined, value: Partial<IWidgetDeviceInfoConfig>) =>
+  WIDGET_SAVE_FIELDS.WidgetDeviceInfo.filter(
+    (field) => (show ?? DEVICE_INFO_DEFAULT_FIELDS).includes(field) && (field !== "ModCap" || isDeviceInfoModuleCapacity(value.ModCap)),
+  )
 
 /* Ключ поля на устройстве; пустой префикс - ключ без группы */
 export const widgetKey = (prefix: string, field: string, keys?: Partial<Record<string, string>>) => `${prefix ? `${prefix}.` : ""}${keys?.[field] || field}`

@@ -22,8 +22,6 @@
     RunCnt: 128,
     DevName: "SYP-Device-01",
     ModCap: 8,
-    ModCapNow: 6,
-    ModCapMax: 16,
     HostName: "syp-device-01",
     WebUser: "admin",
     WebPsw: "",
