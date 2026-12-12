@@ -13,6 +13,7 @@ import type {
   IWidgetMagData,
   IWidgetEncoderData,
   IWidgetHomingData,
+  IWidgetThermostatData,
   IWidgetFOCData,
 } from "./gui"
 import type { LoRaParams } from "./WidgetLoRa/lora"
@@ -30,6 +31,7 @@ export type {
   IWidgetMagData,
   IWidgetEncoderData,
   IWidgetHomingData,
+  IWidgetThermostatData,
   IWidgetFOCData,
 } from "./gui"
 export type { AHRSParam, IAHRSAlgorithm } from "./WidgetAHRS/ahrs"
@@ -77,6 +79,7 @@ export interface UIComponentPropsMap {
   WidgetMag: IWidgetMagProps
   WidgetEncoder: IWidgetEncoderProps
   WidgetHoming: IWidgetHomingProps
+  WidgetThermostat: IWidgetThermostatProps
   WidgetFOC: IWidgetFOCProps
 }
 
@@ -1094,6 +1097,26 @@ export interface IWidgetEncoderProps {
 }
 
 /* База оси привода: способ, состояние, края и положение вала, «Найти базу» и «Домой», настройки способа; группа HOME по умолчанию */
+export interface IWidgetThermostatProps {
+  id?: string
+  mode?: "auto" | "heat" | "cool" | "both"
+  label?: { name?: string; class?: string }
+  accent?: AccentColor
+  wrapperClass?: string
+  collapsed?: boolean
+  persistKey?: string
+  temperatureKey?: string
+  supplyVoltageKey?: string
+  heaterPowerW?: number
+  coolerPowerW?: number
+  value?: Partial<IWidgetThermostatData>
+  keys?: Partial<Record<keyof IWidgetThermostatData | "TuneCmd", string>>
+  canTune?: boolean
+  onTune?: (run: boolean) => void
+  onSave?: (values: Partial<Pick<IWidgetThermostatData, "En" | "Target" | "Hyst" | "VInput">>) => void
+  onRefresh?: () => void
+}
+
 export interface IWidgetHomingProps {
   mode?: "rotary" | "linear" | "rotarySensor" | "linearSensors"
   /* Префикс группы базы, по умолчанию "HOME" */

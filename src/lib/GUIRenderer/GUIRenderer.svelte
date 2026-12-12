@@ -695,6 +695,28 @@
           onSave={locked ? undefined : (values) => saveFields(prefix, Object.keys(values) as (keyof typeof values)[], values, props.keys)}
           onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: prefix })}
         />
+      {:else if component.type === "WidgetThermostat" && views.WidgetThermostat}
+        {@const Thermostat = views.WidgetThermostat}
+        {@const props = component.properties}
+        {@const prefix = widgetPrefixes(component.type, props)[0]}
+        {@const readings = fields(component, prefix, WIDGET_FIELDS.WidgetThermostat)}
+        {@const actual = props.temperatureKey ? get(props.temperatureKey) : readings.Actual}
+        {@const voltage = props.supplyVoltageKey ? get(props.supplyVoltageKey) : readings.Vsup}
+        {@const mode = get("CFG.Mode")}
+        <Thermostat
+          {...props}
+          value={{ ...readings, Actual: typeof actual === "number" ? actual : undefined, Vsup: typeof voltage === "number" ? voltage : undefined }}
+          persistKey={persist(component)}
+          canTune={mode === undefined || mode === 2}
+          onTune={locked ? undefined : (run) => send("SET", "ModuleConfig", widgetPacket(prefix, ["TuneCmd"], { TuneCmd: run ? 1 : 0 }, props.keys))}
+          onSave={locked
+            ? undefined
+            : (values) => {
+                const keys = WIDGET_SAVE_FIELDS.WidgetThermostat.filter((key) => values[key] !== undefined)
+                if (keys.length) send("SET", "ModuleConfig", widgetPacket(prefix, keys, values, props.keys))
+              }}
+          onRefresh={() => send("GET", "ModuleConfig", { CfgGroup: prefix })}
+        />
       {:else if component.type === "WidgetFOC" && views.WidgetFOC}
         {@const FOC = views.WidgetFOC}
         {@const props = component.properties as UIComponent<"WidgetFOC">["properties"]}

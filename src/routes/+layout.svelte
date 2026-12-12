@@ -18,6 +18,7 @@
   import MagIcon from "#lib/WidgetMag/MagIcon.svelte"
   import EncoderIcon from "#lib/WidgetEncoder/EncoderIcon.svelte"
   import HomingIcon from "#lib/WidgetHoming/HomingIcon.svelte"
+  import ThermostatIcon from "#lib/libIcons/GraphIcon.svelte"
   import FOCIcon from "#lib/WidgetFOC/FOCIcon.svelte"
   import { goto } from "$app/navigation"
   import { page } from "$app/state"
@@ -60,6 +61,7 @@
     { page: "widget-mag", name: "WidgetMag", icon: MagIcon },
     { page: "widget-encoder", name: "WidgetEncoder", icon: EncoderIcon },
     { page: "widget-homing", name: "WidgetHoming", icon: HomingIcon },
+    { page: "widget-thermostat", name: "WidgetThermostat", icon: ThermostatIcon },
     { page: "widget-foc", name: "WidgetFOC", icon: FOCIcon },
     { page: "accordion", name: "Accordion", icon: undefined },
     { page: "button", name: "Button", icon: undefined },

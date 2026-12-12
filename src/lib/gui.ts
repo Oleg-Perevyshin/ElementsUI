@@ -1,7 +1,7 @@
 /* $lib/gui.ts - чистые правила рендерера GUI устройства (GUIRenderer): сетка, поля смарт-виджетов, битовые поля, сборка пакетов команд, слияние ответа устройства в хранилище значений. Без Svelte - проверяются тестами против dist */
 import { bitFieldGet, bitFieldSet } from "./bitField.js"
 import type { DeviceTransport } from "./fsTransfer"
-import type { IUIComponentHandler, IWidgetFileSystemInfo, IWidgetStackInfo, UIComponent, UIType } from "./types"
+import type { IGraphDataObject, IUIComponentHandler, IWidgetFileSystemInfo, IWidgetStackInfo, UIComponent, UIType } from "./types"
 
 /* Сетка GUI: 23 колонки (2, 3, 4, 6 и 12 равных групп с пустой колонкой между ними), высота строки в rem - общая для конструктора и рендерера */
 export const GUI_GRID = { columns: 23, cellHeight: 6 } as const
@@ -239,6 +239,31 @@ export const WIDGET_FIELDS = {
     Force: num /* способ «упоры»: усилие мотора при поиске, % от полного */,
     Lag: num /* способ «упоры»: цель ушла от вала на столько, а вал стоит - упор, ° */,
   },
+  WidgetThermostat: {
+    En: num,
+    Kind: num,
+    Actual: num,
+    Target: num,
+    St: num,
+    Tmin: num,
+    Tmax: num,
+    Graph: [] as IGraphDataObject[],
+    Duty: num,
+    Max: num,
+    Vsup: num,
+    Power: num,
+    WMax: num,
+    Hyst: num,
+    HystMin: num,
+    HystMax: num,
+    Cutoff: num,
+    Tunable: num,
+    Tune: num,
+    TuneErr: num,
+    Reg: num,
+    VSource: num,
+    VInput: num,
+  },
   /* Поля одного борта карты, групп может быть несколько (groups) */
   WidgetMap: {
     Lat: num /* 0 вместе с Lon - нет фикса */,
@@ -263,6 +288,7 @@ export type IWidgetIMUData = typeof WIDGET_FIELDS.WidgetIMU
 export type IWidgetMagData = typeof WIDGET_FIELDS.WidgetMag
 export type IWidgetEncoderData = typeof WIDGET_FIELDS.WidgetEncoder
 export type IWidgetHomingData = typeof WIDGET_FIELDS.WidgetHoming
+export type IWidgetThermostatData = typeof WIDGET_FIELDS.WidgetThermostat
 export type IWidgetFOCData = typeof WIDGET_FIELDS.WidgetFOC
 
 /* Ключ переменной устройства «ГРУППА.Поле» - до 15 символов: буфер прошивки 16 с \0, это и предел ключа NVS в ESP-IDF */
@@ -294,6 +320,7 @@ export const WIDGET_PREFIX: Record<WidgetFieldsType, string> = {
   WidgetMag: "MAGF",
   WidgetEncoder: "ENC",
   WidgetHoming: "HOME",
+  WidgetThermostat: "THRM",
   WidgetFOC: "FOC",
 }
 
@@ -305,6 +332,7 @@ export const WIDGET_SAVE_FIELDS = {
   WidgetWiFi: Object.keys(WIDGET_FIELDS.WidgetWiFi) as (keyof IWidgetWiFiConfig)[],
   WidgetDeviceInfo: ["DevName", "BindKey", "ModCap", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
   WidgetRGBStrip: ["Count", "Model", "Order"] as (keyof IWidgetRGBStripConfig)[],
+  WidgetThermostat: ["En", "Target", "Hyst", "VInput"] as const,
 }
 
 /* Общий набор STM и ESP для заглушки GUI. ModCap показывается при поддержке прошивкой. */
@@ -666,6 +694,7 @@ const MIN_PX: Record<UIType, number> = {
   WidgetFirmware: 320,
   WidgetEncoder: 320,
   WidgetHoming: 320,
+  WidgetThermostat: 320,
   WidgetWiFi: 320,
   WidgetLoRa: 320,
   WidgetFileSystem: 320,

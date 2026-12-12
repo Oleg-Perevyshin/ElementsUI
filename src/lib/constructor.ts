@@ -34,6 +34,7 @@ import WidgetIMUProps from "./WidgetIMU/WidgetIMUProps.svelte"
 import WidgetMagProps from "./WidgetMag/WidgetMagProps.svelte"
 import WidgetEncoderProps from "./WidgetEncoder/WidgetEncoderProps.svelte"
 import WidgetHomingProps from "./WidgetHoming/WidgetHomingProps.svelte"
+import WidgetThermostatProps from "./WidgetThermostat/WidgetThermostatProps.svelte"
 import WidgetFOCProps from "./WidgetFOC/WidgetFOCProps.svelte"
 
 extendTranslations(constructorTranslations)
@@ -75,6 +76,7 @@ export {
   WidgetMagProps,
   WidgetEncoderProps,
   WidgetHomingProps,
+  WidgetThermostatProps,
   WidgetFOCProps,
 }
 
@@ -111,6 +113,7 @@ export const PANELS: Record<UIType, Component<any>> = {
   WidgetMag: WidgetMagProps,
   WidgetEncoder: WidgetEncoderProps,
   WidgetHoming: WidgetHomingProps,
+  WidgetThermostat: WidgetThermostatProps,
   WidgetFOC: WidgetFOCProps,
 }
 export { default as TextsEditor } from "./TextsEditor.svelte"

@@ -48,6 +48,7 @@ export { default as WidgetIMU } from "./WidgetIMU/WidgetIMU.svelte"
 export { default as WidgetMag } from "./WidgetMag/WidgetMag.svelte"
 export { default as WidgetEncoder } from "./WidgetEncoder/WidgetEncoder.svelte"
 export { default as WidgetHoming } from "./WidgetHoming/WidgetHoming.svelte"
+export { default as WidgetThermostat } from "./WidgetThermostat/WidgetThermostat.svelte"
 export { default as WidgetFOC } from "./WidgetFOC/WidgetFOC.svelte"
 export { AHRS_ALGORITHMS, AHRS_PARAM_RANGES, ahrsAlgorithm } from "./WidgetAHRS/ahrs"
 export { DEFAULT_MISSION_PLAN, type IMissionPlan, type IMissionField } from "./WidgetMap/mission/plan"
@@ -202,6 +203,8 @@ export {
   type IWidgetEncoderData,
   type IWidgetHomingProps,
   type IWidgetHomingData,
+  type IWidgetThermostatProps,
+  type IWidgetThermostatData,
   type IWidgetFOCProps,
   type IWidgetFOCData,
   type AHRSParam,

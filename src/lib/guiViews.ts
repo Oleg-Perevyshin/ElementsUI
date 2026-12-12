@@ -32,6 +32,7 @@ import WidgetIMU from "./WidgetIMU/WidgetIMU.svelte"
 import WidgetMag from "./WidgetMag/WidgetMag.svelte"
 import WidgetEncoder from "./WidgetEncoder/WidgetEncoder.svelte"
 import WidgetHoming from "./WidgetHoming/WidgetHoming.svelte"
+import WidgetThermostat from "./WidgetThermostat/WidgetThermostat.svelte"
 import WidgetFOC from "./WidgetFOC/WidgetFOC.svelte"
 
 /* Тип записан явно: выведенный тип объекта со Svelte-компонентами svelte-package не выпускает в .d.ts */
@@ -67,6 +68,7 @@ export interface GuiViewsAll {
   WidgetMag: typeof WidgetMag
   WidgetEncoder: typeof WidgetEncoder
   WidgetHoming: typeof WidgetHoming
+  WidgetThermostat: typeof WidgetThermostat
   WidgetFOC: typeof WidgetFOC
 }
 
@@ -103,6 +105,7 @@ export const GUI_VIEWS: GuiViewsAll = {
   WidgetMag,
   WidgetEncoder,
   WidgetHoming,
+  WidgetThermostat,
   WidgetFOC,
 }
 

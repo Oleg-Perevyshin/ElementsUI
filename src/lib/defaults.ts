@@ -24,6 +24,7 @@ export const COMPONENT_DEFAULTS: { [K in UIType]: Partial<UIComponentPropsMap[K]
   WidgetMag: { ...widget("WidgetMag"), id: "MAGF", calibrateMs: 30000 },
   WidgetEncoder: { ...widget("WidgetEncoder"), id: "ENC", calibrateMs: 60000 },
   WidgetHoming: { ...widget("WidgetHoming"), mode: "rotary", id: "HOME", searchMs: 120000 },
+  WidgetThermostat: { ...widget("WidgetThermostat"), id: "THRM" },
   WidgetFOC: { ...widget("WidgetFOC"), id: "FOC", refreshMs: 1000 },
   Accordion: { label: { name: "", class: "text-left", icon: null }, isOpen: true, image: "", stripe: false, outline: true },
   Tabs: {
@@ -96,6 +97,7 @@ export const COMPONENT_SIZES: Record<UIType, { width: number; height: number }> 
   WidgetMag: { width: 6, height: 1 },
   WidgetEncoder: { width: 6, height: 1 },
   WidgetHoming: { width: 6, height: 1 },
+  WidgetThermostat: { width: 12, height: 1 },
   WidgetFOC: { width: 12, height: 1 },
   Accordion: { width: GUI_GRID.columns, height: 1 },
   Tabs: { width: GUI_GRID.columns, height: 4 },

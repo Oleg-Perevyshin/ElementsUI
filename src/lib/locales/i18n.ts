@@ -86,6 +86,7 @@ const WIDGET_TITLE_KEYS: Record<string, string> = {
   WidgetMag: "widget.mag.title",
   WidgetEncoder: "widget.enc.title",
   WidgetHoming: "widget.home.title",
+  WidgetThermostat: "widget.thermostat.title",
   WidgetFOC: "widget.foc.title",
 }
 

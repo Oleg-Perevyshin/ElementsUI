@@ -40,4 +40,5 @@ components:
   - [WidgetMag, widget]        # магнитометр и его калибровка
   - [WidgetEncoder, widget]    # энкодер угла, ноль и автокалибровка
   - [WidgetHoming, widget]     # база оси привода: поиск, края, дом
+  - [WidgetThermostat, widget] # термостат: температура и автонастройка контура
   - [WidgetFOC, widget]        # векторное управление мотором: состояние, процедуры, настройки
