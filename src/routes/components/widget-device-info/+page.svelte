@@ -15,18 +15,23 @@
     RenderMarkdown(readmeRaw).then((html) => (readmeHtml = html))
   })
 
-  const mockValue = {
+  let mockValue = $state({
     DevSN: "00.00.000-00_0000AC670000B22B00007428:DBC5",
     DevID: "20.00.000-01",
     DevFW: 1.4,
     RunCnt: 128,
     DevName: "SYP-Device-01",
     ModCap: 8,
+    Mode: 1,
     HostName: "syp-device-01",
     WebUser: "admin",
     WebPsw: "",
     StaIP: "192.168.1.42",
     ApIP: "192.168.4.1",
+  })
+
+  const changeMode = (mode: number) => {
+    mockValue.Mode = mode
   }
 
   let deviceInfoComponent: UIComponent<"WidgetDeviceInfo"> = $state({
@@ -46,6 +51,7 @@
 ${formatObjectToString(deviceInfoComponent.properties as IWidgetDeviceInfoProps)}
 value={deviceInfo}
 onSave={handleSave}
+onModeChange={handleModeChange}
 onRestart={handleRestart}
 onFactoryReset={handleFactoryReset}
 />`)
@@ -58,6 +64,7 @@ onFactoryReset={handleFactoryReset}
         {...localizeDeep(deviceInfoComponent.properties, $Language) as IWidgetDeviceInfoProps}
         value={mockValue}
         onSave={(info) => console.log("SET CFG (mock):", info)}
+        onModeChange={changeMode}
         onRestart={() => console.log("RESTART (mock)")}
         onFactoryReset={() => console.log("FACTORY RESET (mock)")}
       />
@@ -75,6 +82,7 @@ onFactoryReset={handleFactoryReset}
         value={mockValue}
         accent="green"
         onSave={(info) => console.log("SET CFG (mock):", info)}
+        onModeChange={changeMode}
         onRestart={() => console.log("RESTART (mock)")}
         onFactoryReset={() => console.log("FACTORY RESET (mock)")}
       />

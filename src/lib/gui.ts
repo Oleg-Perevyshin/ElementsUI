@@ -330,7 +330,7 @@ export const widgetPrefixes = (type: WidgetFieldsType, props: { id?: string; gro
 /* Поля, которые виджет сохраняет одним SET ModuleConfig; остальные только читаются */
 export const WIDGET_SAVE_FIELDS = {
   WidgetWiFi: Object.keys(WIDGET_FIELDS.WidgetWiFi) as (keyof IWidgetWiFiConfig)[],
-  WidgetDeviceInfo: ["DevName", "BindKey", "ModCap", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
+  WidgetDeviceInfo: ["DevName", "BindKey", "ModCap", "HostName", "WebUser", "WebPsw", "SCLL"] as (keyof IWidgetDeviceInfoConfig)[],
   WidgetRGBStrip: ["Count", "Model", "Order"] as (keyof IWidgetRGBStripConfig)[],
   WidgetThermostat: ["En", "Target", "Hyst", "VInput"] as const,
 }

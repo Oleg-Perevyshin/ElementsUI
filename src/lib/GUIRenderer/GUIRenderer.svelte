@@ -569,6 +569,7 @@
           value={deviceInfo}
           persistKey={persist(component)}
           onSave={locked ? undefined : (info) => saveFields(prefix, deviceInfoSaveFields(props.show, deviceInfo), info, props.keys)}
+          onModeChange={locked ? undefined : (mode) => send("SET", "ModuleConfig", widgetPacket(prefix, ["Mode"], { Mode: mode }, props.keys))}
           onRestart={locked ? undefined : () => send(props.restartCommand?.header || "SET", props.restartCommand?.argument || "SystemRestart", {})}
           onFactoryReset={locked ? undefined : () => send(props.resetCommand?.header || "SET", props.resetCommand?.argument || "SystemResetStorage", {})}
         />

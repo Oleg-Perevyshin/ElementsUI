@@ -21,13 +21,18 @@ test("поля виджета: ключи с префиксом и переоп�
     "CFG.HostName": "hub",
     "CFG.WebUser": undefined,
     "CFG.WebPsw": undefined,
-    "CFG.Mode": undefined,
     "CFG.SCLL": undefined,
   })
   assert.deepEqual(gui.widgetPrefixes("WidgetMap", {}), ["MAV"])
   assert.deepEqual(gui.widgetPrefixes("WidgetRGBStrip", { id: "" }), ["LST"])
   assert.deepEqual(gui.widgetPrefixes("WidgetStackInfo", { id: "CFG" }), [""])
   assert.deepEqual(gui.widgetPrefixes("WidgetFirmware", {}), ["CFG"])
+})
+
+test("режим устройства не входит в пакет сохранения формы", () => {
+  assert.deepEqual(gui.deviceInfoSaveFields(["Mode"], { Mode: 2 }), [])
+  const saved = { DevName: "Module", Mode: 2 }
+  assert.deepEqual(gui.widgetPacket("CFG", gui.deviceInfoSaveFields(["DevName", "Mode"], saved), saved), { "CFG.DevName": "Module" })
 })
 
 test("ёмкость списка модулей сохраняется при включённом поле и наличии ключа у прошивки", () => {

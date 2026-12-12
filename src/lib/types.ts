@@ -817,6 +817,7 @@ export interface IWidgetDeviceInfoProps {
   collapsed?: boolean
   persistKey?: string
   onSave?: (info: IWidgetDeviceInfoConfig) => void
+  onModeChange?: (mode: number) => void
   onRestart?: () => void
   /* Без колбэка кнопка «Сброс настроек» не показывается */
   onFactoryReset?: () => void

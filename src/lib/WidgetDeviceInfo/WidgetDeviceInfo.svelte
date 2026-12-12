@@ -23,6 +23,7 @@
     collapsed = $bindable(false),
     persistKey,
     onSave,
+    onModeChange,
     onRestart,
     onFactoryReset,
   }: IWidgetDeviceInfoProps = $props()
@@ -96,7 +97,7 @@
   const showModuleCapacity = $derived(shown.has("ModCap") && isDeviceInfoModuleCapacity(value?.ModCap))
   const invalidModuleCapacity = $derived(showModuleCapacity && !isDeviceInfoModuleCapacity(info.ModCap))
   const hasEditable = $derived(
-    showModuleCapacity || (["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "Mode", "SCLL"] as const).some((field) => shown.has(field)),
+    showModuleCapacity || (["DevName", "BindKey", "HostName", "WebUser", "WebPsw", "SCLL"] as const).some((field) => shown.has(field)),
   )
   const nameMissing = $derived(shown.has("DevName") && !String(info.DevName ?? "").trim())
   /* Адрес на шине - 4 знака HEX, как в журнале терминала */
@@ -121,7 +122,7 @@
   /* Без onSave отправлять некуда: правки остаются несохранёнными, а не помечаются сохранёнными */
   const save = () => {
     if (!onSave || nameMissing || invalidModuleCapacity) return
-    onSave($state.snapshot(info))
+    onSave({ ...$state.snapshot(info), Mode: value?.Mode ?? info.Mode })
     savedSnapshot = JSON.stringify(info)
   }
 </script>
@@ -133,17 +134,31 @@
   <!-- Заголовок -->
   <WidgetHeader icon={DeviceInfoIcon} label={label?.name || $T("widget.info.title")} bind:collapsed {hints}>
     {#snippet right(narrow: boolean)}
-      <div use:hint={{ text: $T("widget.info.hint.restart"), enabled: $hints }}>
-        <UI.Button
-          wrapperClass="w-auto shrink-0"
-          componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
-          variant="primary"
-          content={narrow
-            ? { icon: RestartIcon, info: { text: $T("widget.info.restart"), side: "left" } }
-            : { icon: RestartIcon, name: $T("widget.info.restart") }}
-          disabled={!onRestart}
-          onClick={() => onRestart?.()}
-        />
+      <div class="flex items-center gap-2">
+        {#if shown.has("Mode") && value?.Mode !== undefined}
+          <div class="w-30 shrink-0" use:hint={{ text: $T("widget.info.hint.mode"), enabled: $hints }}>
+            <UI.Select
+              type="select"
+              label={{ name: $T("widget.info.mode"), class: "sr-only" }}
+              options={MODES}
+              bind:value={() => value?.Mode, () => {}}
+              disabled={!onModeChange}
+              onUpdate={(mode) => { if (mode !== value?.Mode) onModeChange?.(mode) }}
+            />
+          </div>
+        {/if}
+        <div use:hint={{ text: $T("widget.info.hint.restart"), enabled: $hints }}>
+          <UI.Button
+            wrapperClass="w-auto shrink-0"
+            componentClass={narrow ? "p-1.5" : "px-3 whitespace-nowrap"}
+            variant="primary"
+            content={narrow
+              ? { icon: RestartIcon, info: { text: $T("widget.info.restart"), side: "left" } }
+              : { icon: RestartIcon, name: $T("widget.info.restart") }}
+            disabled={!onRestart}
+            onClick={() => onRestart?.()}
+          />
+        </div>
       </div>
     {/snippet}
   </WidgetHeader>
@@ -282,18 +297,6 @@
                     onUpdate={(input) => (info.WebPsw = onlyPswChars(input))}
                   />
                 {/if}
-              </div>
-            {/if}
-            {#if shown.has("Mode")}
-              <div use:hint={{ text: $T("widget.info.hint.mode"), enabled: $hints }}>
-                <UI.Select
-                  type="buttons"
-                  label={{ name: $T("widget.info.mode") }}
-                  options={MODES}
-                  value={Number(info.Mode)}
-                  disabled={readOnly}
-                  onUpdate={(mode) => (info.Mode = Number(mode))}
-                />
               </div>
             {/if}
             {#if shown.has("SCLL")}
